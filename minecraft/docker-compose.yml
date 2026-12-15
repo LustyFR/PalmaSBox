@@ -13,6 +13,8 @@ services:
       FTB_MODPACK_VERSION_ID: "100663"
       MEMORY: 8G
       USE_AIKAR_FLAGS: "true"
+      # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)
+      JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError"
       DIFFICULTY: normal
       MAX_PLAYERS: "5"
       VIEW_DISTANCE: "10"
@@ -66,7 +68,8 @@ services:
       RCON_PASSWORD: ${RCON_PASSWORD}
       BACKUP_INTERVAL: 6h
       INITIAL_DELAY: 30m
-      PRUNE_BACKUPS_DAYS: "3"
+      PRUNE_BACKUPS_DAYS: "1"      # 24 h maximum
+      PRUNE_BACKUPS_COUNT: "4"     # une toutes les 6 h = 4 par jour
       TZ: Europe/Brussels
     volumes:
       - ./data:/data:ro

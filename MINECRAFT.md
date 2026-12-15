@@ -55,7 +55,7 @@ Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner a
 |---|---|
 | `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100663** (= v1.12.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
-| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, gardées **3 jours**, dans `~/minecraft/sauvegardes/` |
+| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, gardées **24 h max** (`PRUNE_BACKUPS_DAYS=1`, `PRUNE_BACKUPS_COUNT=4`), dans `~/minecraft/sauvegardes/` |
 
 RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libres : ne pas monter `MEMORY` au-delà de 8G.
 
@@ -65,9 +65,10 @@ RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libr
 |---|---|
 | `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
 | `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage) déposées dans `bot-demandes/` (pas de socket Docker dans le bot) |
-| `minecraft-chunky-debut.timer` | 03:00 → `chunky continue` |
-| `minecraft-chunky-fin.timer` | 10:00 → `chunky pause` |
-| `minecraft-redemarrage.timer` | 06:55 → avertissements en jeu puis redémarrage à **07:00** |
+| `minecraft-chunky-debut.timer` | 01:00 → `chunky continue` |
+| `minecraft-chunky-reprise.timer` | 01:00–08:45 toutes les 15 min → `chunky continue` (relance après plantage/redémarrage) |
+| `minecraft-chunky-fin.timer` | 09:00 → `chunky pause` |
+| `minecraft-redemarrage.timer` | 02:25, 03:55, 05:25, 06:55 → avertissements en jeu (sautés si personne n'est connecté) puis redémarrage (vide la mémoire que Chunky remplit) |
 | `minecraft-verif-pack.timer` | 12:00 → message Discord si une nouvelle version du pack sort (une fois par version, `.version-notifiee`) |
 
 Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
@@ -105,11 +106,16 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
-| Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 3 h–10 h |
+| Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h |
 
 ---
 
 ## 5. Pièges connus (important)
+
+0. **Mémoire (2026-12-15)** : le VPS a 11,4 Go, Java en prend ~9 Go (heap 8 Go fixe). Chunky + les mods de
+   génération remplissent les 8 Go en ~2 h → `OutOfMemoryError`, serveur figé (« unhealthy », RCON refusé,
+   sauvegardes en échec). Parades : redémarrage toutes les 1 h 30 la nuit, `JVM_XX_OPTS=-XX:+ExitOnOutOfMemoryError`
+   (Java s'arrête net, Docker relance), minuteur `chunky-reprise`. Ne pas monter le heap au-delà de 8 Go ici.
 
 1. **Le mod « Default Server Properties » réécrit `server.properties` à chaque démarrage** depuis
    `data/default-server.properties`. Toujours modifier **les deux** fichiers. Caractères spéciaux du

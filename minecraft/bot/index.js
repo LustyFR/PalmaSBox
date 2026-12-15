@@ -593,7 +593,7 @@ async function executer(i) {
       if (!fini) em.addFields(enCours
         ? { name: 'En ce moment', value: `${vitesse} chunks/s · fin estimée dans ${eta}`, inline: true }
         : { name: 'Temps restant estimé', value: reste ? `~${duree(reste)} de génération` : 'inconnu', inline: true });
-      em.setFooter({ text: fini ? 'La carte est prête : l\'exploration ne ralentit plus le serveur.' : 'Chunky tourne seulement de 3 h à 10 h, pour ne pas gêner les parties.' });
+      em.setFooter({ text: fini ? 'La carte est prête : l\'exploration ne ralentit plus le serveur.' : 'Chunky tourne seulement de 1 h à 9 h, pour ne pas gêner les parties.' });
       return i.editReply({ embeds: [em] });
     }
 

@@ -1,7 +1,7 @@
 [Unit]
-Description=Minecraft : chunky-debut à 03:00 (heure de Bruxelles)
+Description=Minecraft : chunky-debut à 01:00 (heure de Bruxelles)
 [Timer]
-OnCalendar=*-*-* 03:00:00 Europe/Brussels
+OnCalendar=*-*-* 01:00:00 Europe/Brussels
 Unit=minecraft-planning@chunky-debut.service
 [Install]
 WantedBy=timers.target

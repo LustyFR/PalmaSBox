@@ -1,6 +1,9 @@
 [Unit]
-Description=Minecraft : redemarrage à 06:55 (heure de Bruxelles)
+Description=Minecraft : redémarrages 02:25, 03:55, 05:25, 06:55 (heure de Bruxelles)
 [Timer]
+OnCalendar=*-*-* 02:25:00 Europe/Brussels
+OnCalendar=*-*-* 03:55:00 Europe/Brussels
+OnCalendar=*-*-* 05:25:00 Europe/Brussels
 OnCalendar=*-*-* 06:55:00 Europe/Brussels
 Unit=minecraft-planning@redemarrage.service
 [Install]
