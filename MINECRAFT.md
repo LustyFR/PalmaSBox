@@ -107,6 +107,7 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
 | Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h |
+| Homes | **2 max** par joueur : `ftbessentials.home.max: 2` dans le rang `member` de `world/serverconfig/ftbranks/ranks.json5` (`/ftbranks reload`), + `home.max: 2` dans `config/ftbessentials.json5` |
 
 ---
 
