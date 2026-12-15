@@ -1,0 +1,6 @@
+[Unit]
+Description=Minecraft : tâche planifiée %i
+[Service]
+Type=oneshot
+ExecStart=/home/debian/minecraft/planning.sh %i
+TimeoutStartSec=30min

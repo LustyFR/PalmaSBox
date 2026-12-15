@@ -1,0 +1,8 @@
+{
+  "name": "minecraft-bot",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "discord.js": "14.28.1"
+  }
+}

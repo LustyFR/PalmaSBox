@@ -1,0 +1,8 @@
+[Unit]
+Description=Minecraft : vérifie chaque jour les nouvelles versions de FTB Evolution 2
+[Timer]
+OnCalendar=*-*-* 12:00:00 Europe/Brussels
+RandomizedDelaySec=10min
+Unit=minecraft-planning@verif-pack.service
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,169 @@
+# Serveur Minecraft perso : FTB Evolution 2
+
+> Projet **perso** (pas GL Digital, pas de règle d'hébergement GL Digital).
+> Sources du serveur : dossier [`minecraft/`](minecraft/) (copie de `~/minecraft/` sur le VPS).
+> Mis à jour : 15 décembre 2026.
+
+**Aucun secret dans ce fichier ni dans `minecraft/`.** Les secrets vivent uniquement dans
+`~/minecraft/.env` sur le VPS (chmod 600) : mot de passe RCON, URL du webhook, jeton du bot.
+Ne jamais les copier ici, dans Discord ou dans une conversation.
+
+---
+
+## 1. Accès
+
+| Quoi | Valeur |
+|---|---|
+| Adresse de jeu | **`mc.gldigital.be`** (port 25565, DNS A → 57.131.167.23) |
+| VPS | **VPS03** : OVH VPS-3, 6 vCore / 12 Go / 100 Go NVMe, Debian 13, ~10,40 € HT/mois |
+| SSH | `ssh vps03` (debian@57.131.167.23, hôte `vps-cfac0fe2`) |
+| Clé SSH | `C:\Users\lusty\.ssh\vps03_ed25519` (alias dans `C:\Users\lusty\.ssh\config`) |
+| Mot de passe du VPS | Changé par Lusty. Connexion **par clé uniquement**. |
+| Dossier serveur | `~/minecraft/` sur le VPS |
+| Pare-feu | ufw : OpenSSH + 25565/tcp |
+| Fuseau | VPS en UTC ; minuteurs et serveur en Europe/Brussels |
+
+### Joueurs
+
+| Minecraft | Discord | Rôle |
+|---|---|---|
+| LustyFR | Lusty | **admin (op)**, propriétaire |
+| GeoNight__ | geonight. (217255439111290880) | joueur |
+| Nehtars | nehtars (186565250827419648) | joueur |
+
+Whitelist active (`JOUEURS` et `ADMINS` dans `.env`).
+
+### Discord
+
+| Quoi | Valeur |
+|---|---|
+| Serveur | « LustyFR'Discord » (guild 285471287277518849) |
+| Salon | **#🌍・minecraft** (id 1582105290122465391), invisible à @everyone ; accès donné à GeoNight et Nehtars par permissions du salon |
+| Webhook | « Serveur Minecraft » (logo `minecraft/logo-webhook.png`), URL dans `.env` (`DISCORD_WEBHOOK`) |
+| Bot | **Minecraft'Bot#7484** (application 1582112346631962789), jeton dans `.env` (`DISCORD_BOT_TOKEN`) |
+| Changer le jeton | `ssh -t vps03 ./minecraft/jeton-bot.sh` (saisie masquée ; Lusty le tape lui-même) |
+
+Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner aux membres.
+
+---
+
+## 2. Ce qui tourne
+
+### Conteneurs Docker (`~/minecraft/docker-compose.yml`)
+
+| Conteneur | Rôle |
+|---|---|
+| `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100663** (= v1.12.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
+| `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
+| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, gardées **3 jours**, dans `~/minecraft/sauvegardes/` |
+
+RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libres : ne pas monter `MEMORY` au-delà de 8G.
+
+### Services systemd (`minecraft/systemd/`)
+
+| Unité | Rôle |
+|---|---|
+| `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
+| `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage) déposées dans `bot-demandes/` (pas de socket Docker dans le bot) |
+| `minecraft-chunky-debut.timer` | 03:00 → `chunky continue` |
+| `minecraft-chunky-fin.timer` | 10:00 → `chunky pause` |
+| `minecraft-redemarrage.timer` | 06:55 → avertissements en jeu puis redémarrage à **07:00** |
+| `minecraft-verif-pack.timer` | 12:00 → message Discord si une nouvelle version du pack sort (une fois par version, `.version-notifiee`) |
+
+Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
+
+---
+
+## 3. Bot Discord : commandes
+
+Tout le monde : `/statut` `/joueurs` `/stats` `/chunky` `/meteo`
+Admins (Gérer le serveur) : `/sauvegarde` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/sauvegardes` `/journal` `/performances` `/meteo changer`
+
+Autres fonctions du bot :
+- Chat **dans les deux sens** (Discord → jeu en `[Discord] nom : message`).
+- Message de statut **épinglé**, mis à jour chaque minute.
+- Phrases drôles : morts (selon la cause + paliers 1/10/25/50/100), arrivées, départs, coucher.
+- **Affichage en jeu** (1 fois/s) : cœurs dans le Tab, « ❤ vie ☠ morts » sous le pseudo, flèche + distance vers les autres joueurs au-dessus de la hotbar.
+- **Vision nocturne infinie** : remise toutes les 3 s à qui l'a perdue (mort, lait).
+
+Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/carte` (ajoutée puis retirée : « c'est null », ne pas la reproposer).
+
+---
+
+## 4. Réglages du monde
+
+| Réglage | Valeur |
+|---|---|
+| Difficulté | normal |
+| Joueurs max | 5 · distance de vue 10 · simulation 8 · vol autorisé |
+| Nuit passée à | 50 % des joueurs au lit (`players_sleeping_percentage`) |
+| Pluie / orages | **désactivés** (`advance_weather` false). `/meteo changer` peut encore en forcer une |
+| Grief des mobs | **désactivé** (`mob_griefing` false : creepers ne cassent rien ; laine ne repousse pas, villageois ne récoltent pas) |
+| Feu | ne se propage pas (`fire_spread_radius_around_player` 0) |
+| Phantoms | désactivés |
+| Annonces de progrès | masquées |
+| Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
+| Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
+| MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
+| Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 3 h–10 h |
+
+---
+
+## 5. Pièges connus (important)
+
+1. **Le mod « Default Server Properties » réécrit `server.properties` à chaque démarrage** depuis
+   `data/default-server.properties`. Toujours modifier **les deux** fichiers. Caractères spéciaux du
+   MOTD en échappements `\u00a7…`.
+2. **Gamerules en snake_case** sur 26.1 (`mob_griefing`, pas `mobGriefing`).
+3. **Ne jamais remettre `send_command_feedback` à true** : le HUD envoie une commande par seconde et
+   par joueur, et chaque commande s'afficherait dans le chat des ops (« [Rcon : …] »).
+4. **RCON 26.1 mélange les réponses** de connexions simultanées : le bot lit ligne par ligne avec des
+   regex strictes. Ne jamais analyser une réponse RCON en bloc.
+5. **Pas d'emojis en jeu** (carrés vides) : le bot les retire des `tellraw`/`title`. Symboles sûrs :
+   ☠ ❤ ★ ☾ ☀ » « ↑ ↗ → ↘ ↓ ↙ ← ↖.
+6. Heure : `time query day` (`daytime` n'existe plus). Météo :
+   `execute if predicate {condition:"minecraft:weather_check",raining:true}`.
+7. Stats joueurs : `data/world/players/stats/<uuid>.json`.
+8. Fichiers copiés depuis Windows : retirer les CRLF sur le VPS (`sed -i 's/\r$//' fichier`).
+
+---
+
+## 6. Procédures
+
+**Une commande serveur**
+```bash
+ssh vps03 'sudo docker exec mc rcon-cli "list"'
+```
+
+**Prévenir puis redémarrer** (compte à rebours en jeu) : `/redemarrer` sur Discord, ou à la main :
+```bash
+ssh vps03 'sudo docker exec mc rcon-cli "tellraw @a {\"text\":\"[Serveur] Redémarrage dans 1 minute\",\"color\":\"gold\"}"'
+ssh vps03 'sudo docker restart -t 90 mc'
+```
+
+**Modifier le bot** : éditer `minecraft/bot/index.js` ici, puis
+```bash
+scp minecraft/bot/index.js vps03:minecraft/bot/
+ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compose up -d --build bot && sleep 12 && sudo docker logs --since 15s mc-bot'
+```
+Attendu : « Affichage en jeu actif », « Connecté en tant que Minecraft'Bot#7484 », « Commandes enregistrées ».
+
+**Mettre à jour le pack** (manuel, quand Discord annonce une version) : sauvegarde (`/sauvegarde`),
+changer `FTB_MODPACK_VERSION_ID` dans `docker-compose.yml`, `sudo docker compose up -d mc`, vérifier
+que `default-server.properties` et les gamerules sont toujours bons, puis mettre à jour ce fichier.
+
+**Santé générale**
+```bash
+ssh vps03 'sudo docker ps; sudo docker exec mc rcon-cli "neoforge tps"; free -h; df -h /'
+```
+
+**Journaux** : `ssh vps03 'sudo docker logs --tail 100 mc'` · `mc-bot` · `journalctl -u minecraft-discord -n 50`
+
+---
+
+## 7. Décisions de Lusty
+
+- Refusé pour l'instant : durcissement SSH, copie des sauvegardes hors du VPS, verrouillage des coffres
+  (ni mod de protection, ni verrou à clé), vraie carte web.
+- Pas de mot de passe ni de jeton saisis par Claude : Lusty les tape lui-même (`jeton-bot.sh`).
+- Les messages en jeu sont en français, ton léger et drôle.

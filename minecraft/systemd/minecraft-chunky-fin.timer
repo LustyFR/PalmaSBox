@@ -1,0 +1,7 @@
+[Unit]
+Description=Minecraft : chunky-fin à 10:00 (heure de Bruxelles)
+[Timer]
+OnCalendar=*-*-* 10:00:00 Europe/Brussels
+Unit=minecraft-planning@chunky-fin.service
+[Install]
+WantedBy=timers.target

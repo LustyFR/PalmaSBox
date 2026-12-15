@@ -1,0 +1,7 @@
+.env
+.version-notifiee
+data/
+sauvegardes/
+bot-etat/
+bot-demandes/
+node_modules/

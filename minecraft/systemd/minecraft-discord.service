@@ -1,0 +1,10 @@
+[Unit]
+Description=Notifications Discord du serveur Minecraft
+After=docker.service
+Requires=docker.service
+[Service]
+ExecStart=/home/debian/minecraft/discord-notif.sh
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target

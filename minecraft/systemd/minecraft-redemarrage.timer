@@ -1,0 +1,7 @@
+[Unit]
+Description=Minecraft : redemarrage à 06:55 (heure de Bruxelles)
+[Timer]
+OnCalendar=*-*-* 06:55:00 Europe/Brussels
+Unit=minecraft-planning@redemarrage.service
+[Install]
+WantedBy=timers.target

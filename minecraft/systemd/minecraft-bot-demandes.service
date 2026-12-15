@@ -1,0 +1,5 @@
+[Unit]
+Description=Actions demandées par le bot Discord Minecraft
+[Service]
+Type=oneshot
+ExecStart=/home/debian/minecraft/bot-demandes.sh

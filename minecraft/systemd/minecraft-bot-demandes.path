@@ -1,0 +1,7 @@
+[Unit]
+Description=Surveille les demandes du bot Discord Minecraft
+[Path]
+PathExistsGlob=/home/debian/minecraft/bot-demandes/*.sauvegarde
+PathExistsGlob=/home/debian/minecraft/bot-demandes/*.redemarrer
+[Install]
+WantedBy=multi-user.target
