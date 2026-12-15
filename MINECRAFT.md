@@ -116,6 +116,9 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
    génération remplissent les 8 Go en ~2 h → `OutOfMemoryError`, serveur figé (« unhealthy », RCON refusé,
    sauvegardes en échec). Parades : redémarrage toutes les 1 h 30 la nuit, `JVM_XX_OPTS=-XX:+ExitOnOutOfMemoryError`
    (Java s'arrête net, Docker relance), minuteur `chunky-reprise`. Ne pas monter le heap au-delà de 8 Go ici.
+00. **`/locate biome` gèle le serveur** (génération moddée Terralith/Tectonic) : 1 à 2 min bloqué, joueurs
+   déconnectés (2026-12-15). Ne pas le lancer quand quelqu'un joue ; pour les slimes, calculer les chunks
+   à slimes depuis la graine (`/seed`) plutôt que chercher un marais.
 
 1. **Le mod « Default Server Properties » réécrit `server.properties` à chaque démarrage** depuis
    `data/default-server.properties`. Toujours modifier **les deux** fichiers. Caractères spéciaux du
