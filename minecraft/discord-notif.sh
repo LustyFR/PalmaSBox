@@ -35,10 +35,14 @@ suivre_jeu() {
 
 suivre_sauvegardes() {
   while true; do
-    en_cours=0; erreur=0
+    en_cours=0; erreur=0; modifie=0
     docker logs -f --since 1s mc-sauvegardes 2>&1 | while IFS= read -r l; do
       case "$l" in
-        *"Backing up"*) en_cours=1; erreur=0 ;;
+        *"Backing up"*) en_cours=1; erreur=0; modifie=0 ;;
+        # tar code 1 = un fichier a bougé pendant la copie (mods qui écrivent malgré save-off) :
+        # l'archive est complète et lisible, ce n'est pas un échec.
+        *"Dat files changed"*) modifie=1 ;;
+        *"Backup failed with exit code 1") [ $modifie = 1 ] || { [ $erreur = 0 ] && envoyer "❌ **Sauvegarde échouée** : \`${l##*ERROR }\`" $ROUGE; erreur=1; } ;;
         *"ERROR"*)      [ $erreur = 0 ] && envoyer "❌ **Sauvegarde échouée** : \`${l##*ERROR }\`" $ROUGE; erreur=1 ;;
         *"sleeping"*)   if [ $en_cours = 1 ] && [ $erreur = 0 ]; then
                           f=$(ls -t sauvegardes/ 2>/dev/null | head -1)
