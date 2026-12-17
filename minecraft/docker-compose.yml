@@ -1,4 +1,4 @@
-# Serveur Minecraft FTB Evolution 2 (pack 135, version 1.12.0 = 100663)
+# Serveur Minecraft FTB Evolution 2 (pack 135, version 1.13.0 = 100680)
 services:
   mc:
     image: itzg/minecraft-server:java25
@@ -10,11 +10,12 @@ services:
       EULA: "TRUE"
       TYPE: FTBA
       FTB_MODPACK_ID: "135"
-      FTB_MODPACK_VERSION_ID: "100663"
+      FTB_MODPACK_VERSION_ID: "100680"
       MEMORY: 8G
       USE_AIKAR_FLAGS: "true"
       # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)
       JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError"
+      MOTD: '§6§l✦ §e§lFTB Evolution 2 §6§l✦ §8| §bmc.gldigital.be\n§aServeur privé §8• §f3 aventuriers §8• §dMC 26.1'   # réécrit à chaque démarrage (le pack remet « FTB Evolution 2 » sinon)
       DIFFICULTY: normal
       MAX_PLAYERS: "5"
       VIEW_DISTANCE: "10"
@@ -68,8 +69,9 @@ services:
       RCON_PASSWORD: ${RCON_PASSWORD}
       BACKUP_INTERVAL: 6h
       INITIAL_DELAY: 30m
-      PRUNE_BACKUPS_DAYS: "1"      # 24 h maximum
-      PRUNE_BACKUPS_COUNT: "4"     # une toutes les 6 h = 4 par jour
+      PRUNE_BACKUPS_DAYS: "365"    # pas de limite d'âge : c'est le nombre qui compte
+      PRUNE_BACKUPS_COUNT: "2"     # toujours les 2 dernières, jamais plus
+      EXCLUDES: "*.jar,cache,logs,*.tmp,ftbbackups3"   # ftbbackups3 = sauvegardes du mod FTB, doublon
       TZ: Europe/Brussels
     volumes:
       - ./data:/data:ro

@@ -56,9 +56,15 @@ suivre_sauvegardes() {
 
 suivre_plantages() {
   # Le filtre container=mc attrape aussi mc-bot et mc-sauvegardes : on garde seulement « mc ».
-  docker events --filter container=mc --filter event=die --format '{{.Actor.Attributes.name}} {{.Actor.Attributes.exitCode}}' | while read -r nom code; do
+  # Un arrêt demandé (redémarrage planifié, /redemarrer, mise à jour) passe par un « kill » de Docker juste avant :
+  # Java finit alors parfois en code 255 (le RCON du bot retarde l'arrêt), ce n'est pas un plantage.
+  local demande=0
+  docker events --filter container=mc --filter event=kill --filter event=die --format '{{.Action}} {{.Actor.Attributes.name}} {{.Actor.Attributes.exitCode}}' | while read -r action nom code; do
     [ "$nom" = mc ] || continue
-    if [ "$code" != "0" ]; then
+    if [ "$action" = kill ]; then demande=$(date +%s); continue; fi
+    if [ $(( $(date +%s) - demande )) -lt 300 ]; then
+      envoyer "⚫ **Serveur arrêté**" $GRIS
+    elif [ "$code" != "0" ]; then
       envoyer "🔴 **Le serveur a planté** (code $code). Redémarrage automatique en cours…" $ROUGE
     else
       envoyer "⚫ **Serveur arrêté**" $GRIS

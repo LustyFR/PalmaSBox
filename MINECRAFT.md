@@ -55,7 +55,7 @@ Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner a
 |---|---|
 | `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100663** (= v1.12.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
-| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, gardées **24 h max** (`PRUNE_BACKUPS_DAYS=1`, `PRUNE_BACKUPS_COUNT=4`), dans `~/minecraft/sauvegardes/` |
+| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, on garde **toujours les 2 dernières, jamais plus** (`PRUNE_BACKUPS_COUNT=2`, `PRUNE_BACKUPS_DAYS=365` = pas de limite d'âge ; `EXCLUDES` retire `ftbbackups3`), ~4 Go chacune, dans `~/minecraft/sauvegardes/` |
 
 RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libres : ne pas monter `MEMORY` au-delà de 8G.
 
@@ -106,7 +106,10 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
-| Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h |
+| Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h — **terminée le 2026-12-17** (250 950 / 251 001 chunks) |
+| Équipe | Les 3 dans l'équipe FTB **« Palma »** : quêtes communes. FTB Quests ne partage pas entre équipes séparées |
+| Chunks protégés / chargés | `party_limit_mode: "sum"` dans `config/ftbchunks-world.json5` (2026-12-17) : 3 × 500 = **1 500** protégés, 3 × 25 = **75** maintenus chargés. Pris en compte au redémarrage |
+| MOTD | Fixé par `MOTD:` dans `docker-compose.yml` (le pack remet « FTB Evolution 2 » dans `server.properties`, et le mod DSP ne s'applique qu'une fois). Appliqué seulement par `docker compose up -d mc`, pas par `docker restart` |
 | Homes | **2 max** par joueur : `ftbessentials.home.max: 2` dans le rang `member` de `world/serverconfig/ftbranks/ranks.json5` (`/ftbranks reload`), + `home.max: 2` dans `config/ftbessentials.json5` |
 
 ---
@@ -117,6 +120,9 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
    génération remplissent les 8 Go en ~2 h → `OutOfMemoryError`, serveur figé (« unhealthy », RCON refusé,
    sauvegardes en échec). Parades : redémarrage toutes les 1 h 30 la nuit, `JVM_XX_OPTS=-XX:+ExitOnOutOfMemoryError`
    (Java s'arrête net, Docker relance), minuteur `chunky-reprise`. Ne pas monter le heap au-delà de 8 Go ici.
+0000. **Disque plein (2026-12-17)** : le mod **FTB Backups 3** du pack faisait ses propres copies toutes les 2 h
+   dans `data/ftbbackups3/` (16 Go), et mc-backup les recopiait → archives de 13–19 Go, disque 99 Go à 100 %.
+   Corrigé : `auto: false` dans `config/ftbbackups3-server.json5`, dossier exclu de mc-backup, vidé. Ne pas le réactiver.
 000. **« Backup failed with exit code 1 » précédé de « Dat files changed »** : un fichier a bougé pendant
    la copie, l'archive est complète (vérifié `gzip -t` + `tar tzf` le 2026-12-15). `discord-notif.sh` ne le
    signale plus comme un échec. Les archives grossissent avec Chunky (5,2 Go à 52 %, ~10 Go à la fin).
@@ -161,9 +167,12 @@ ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compos
 ```
 Attendu : « Affichage en jeu actif », « Connecté en tant que Minecraft'Bot#7484 », « Commandes enregistrées ».
 
-**Mettre à jour le pack** (manuel, quand Discord annonce une version) : sauvegarde (`/sauvegarde`),
-changer `FTB_MODPACK_VERSION_ID` dans `docker-compose.yml`, `sudo docker compose up -d mc`, vérifier
-que `default-server.properties` et les gamerules sont toujours bons, puis mettre à jour ce fichier.
+**Mettre à jour le pack** (quand Discord annonce une version) : `ssh vps03 '~/minecraft/mise-a-jour-pack.sh <id> <nom>'`
+(ex. `100680 1.13.0`, ids : API FTB `modpack/135`). Le script annonce (jeu + Discord), sauvegarde, compte 3 min, change la
+version et redémarre, puis affiche les configs modifiées par le pack (copie d'avant dans `/tmp/pack-avant/`).
+Vérifier ensuite nos réglages (sacs à dos, homes, ftbbackups3 `auto: false`, ftbchunks `sum`), poster le patch note
+traduit sur Discord (changelog : `api.feed-the-beast.com/v1/modpacks/modpack/135/<id>/changelog`), mettre à jour la version
+dans le `docker-compose.yml` du dépôt. Les 3 joueurs doivent mettre à jour leur launcher. v1.13.0 installée le 2026-12-17.
 
 **Santé générale**
 ```bash
