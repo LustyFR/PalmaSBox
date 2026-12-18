@@ -2,7 +2,7 @@
 
 > Projet **perso** (pas GL Digital, pas de règle d'hébergement GL Digital).
 > Sources du serveur : dossier [`minecraft/`](minecraft/) (copie de `~/minecraft/` sur le VPS).
-> Mis à jour : 15 décembre 2026.
+> Mis à jour : 18 décembre 2026.
 
 **Aucun secret dans ce fichier ni dans `minecraft/`.** Les secrets vivent uniquement dans
 `~/minecraft/.env` sur le VPS (chmod 600) : mot de passe RCON, URL du webhook, jeton du bot.
@@ -53,7 +53,7 @@ Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner a
 
 | Conteneur | Rôle |
 |---|---|
-| `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100663** (= v1.12.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
+| `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100680** (= v1.13.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
 | `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, on garde **toujours les 2 dernières, jamais plus** (`PRUNE_BACKUPS_COUNT=2`, `PRUNE_BACKUPS_DAYS=365` = pas de limite d'âge ; `EXCLUDES` retire `ftbbackups3`), ~4 Go chacune, dans `~/minecraft/sauvegardes/` |
 
@@ -110,6 +110,8 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Équipe | Les 3 dans l'équipe FTB **« Palma »** : quêtes communes. FTB Quests ne partage pas entre équipes séparées |
 | Chunks protégés / chargés | `party_limit_mode: "sum"` dans `config/ftbchunks-world.json5` (2026-12-17) : 3 × 500 = **1 500** protégés, 3 × 25 = **75** maintenus chargés. Pris en compte au redémarrage |
 | MOTD | Fixé par `MOTD:` dans `docker-compose.yml` (le pack remet « FTB Evolution 2 » dans `server.properties`, et le mod DSP ne s'applique qu'une fois). Appliqué seulement par `docker compose up -d mc`, pas par `docker restart` |
+| Serveur vide | **Ne se met jamais en pause** : `pause-when-empty-seconds=0` dans `server.properties` **et** `default-server.properties` (2026-12-18) |
+| Chunks hors ligne | `force_load_mode: "always"` dans `config/ftbchunks-world.json5` (2026-12-18) : les chunks chargés de l'équipe restent actifs quand tout le monde est déconnecté |
 | Homes | **2 max** par joueur : `ftbessentials.home.max: 2` dans le rang `member` de `world/serverconfig/ftbranks/ranks.json5` (`/ftbranks reload`), + `home.max: 2` dans `config/ftbessentials.json5` |
 
 ---
@@ -170,7 +172,7 @@ Attendu : « Affichage en jeu actif », « Connecté en tant que Minecraft'Bot#7
 **Mettre à jour le pack** (quand Discord annonce une version) : `ssh vps03 '~/minecraft/mise-a-jour-pack.sh <id> <nom>'`
 (ex. `100680 1.13.0`, ids : API FTB `modpack/135`). Le script annonce (jeu + Discord), sauvegarde, compte 3 min, change la
 version et redémarre, puis affiche les configs modifiées par le pack (copie d'avant dans `/tmp/pack-avant/`).
-Vérifier ensuite nos réglages (sacs à dos, homes, ftbbackups3 `auto: false`, ftbchunks `sum`), poster le patch note
+Vérifier ensuite nos réglages (sacs à dos, homes, ftbbackups3 `auto: false`, ftbchunks `sum` et `force_load_mode: "always"`, `pause-when-empty-seconds=0`), poster le patch note
 traduit sur Discord (changelog : `api.feed-the-beast.com/v1/modpacks/modpack/135/<id>/changelog`), mettre à jour la version
 dans le `docker-compose.yml` du dépôt. Les 3 joueurs doivent mettre à jour leur launcher. v1.13.0 installée le 2026-12-17.
 
