@@ -27,11 +27,11 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 
 | Minecraft | Discord | Rôle |
 |---|---|---|
-| LustyFR | Lusty | propriétaire, **plus op** depuis le 2026-12-18 (à sa demande : même niveau que les autres, les commandes passent par Claude ou le bot) |
+| LustyFR | Lusty | **admin (op)**, propriétaire (op retiré puis remis à sa demande le 2026-12-18) |
 | GeoNight__ | geonight. (217255439111290880) | joueur |
 | Nehtars | nehtars (186565250827419648) | joueur |
 
-Whitelist active (`JOUEURS` dans `.env`). `ADMINS` est **vide** exprès : ne pas y remettre LustyFR.
+Whitelist active (`JOUEURS` dans `.env`). `ADMINS` (op au démarrage) : LustyFR.
 Aneyrah est aussi dans la whitelist du serveur (pas dans `JOUEURS`).
 
 ### Discord
