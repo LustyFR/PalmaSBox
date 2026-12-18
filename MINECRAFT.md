@@ -189,5 +189,8 @@ ssh vps03 'sudo docker ps; sudo docker exec mc rcon-cli "neoforge tps"; free -h;
 
 - Refusé pour l'instant : durcissement SSH, copie des sauvegardes hors du VPS, verrouillage des coffres
   (ni mod de protection, ni verrou à clé), vraie carte web.
+- Idée en attente (2026-12-18, « on verra par la suite ») : protéger le stockage AE2 de Lusty en le mettant
+  dans sa propre équipe FTB (les coéquipiers ont toujours accès à tout), quêtes recopiées entre équipes par le bot
+  (`/ftbquests change_progress <joueur> complete <quête>`). Rien de fait.
 - Pas de mot de passe ni de jeton saisis par Claude : Lusty les tape lui-même (`jeton-bot.sh`).
 - Les messages en jeu sont en français, ton léger et drôle.
