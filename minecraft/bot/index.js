@@ -18,13 +18,15 @@ const pourMinecraft = cmd => /^(tellraw|title)\b/.test(cmd)
   : cmd;
 
 // ---------- Pseudos : couleur + titre « [Boss] Nom » (équipes vanilla pseudo_<nom>) ----------
-// Choix gardés dans /etat/pseudos.json : { joueurs: { nom: { couleur, titre, couleurTitre, style } }, liens: { idDiscord: nom } }
+// Choix gardés dans /etat/pseudos.json : { joueurs: { nom: { couleur, titre, couleurTitre, style, surnom } }, liens: { idDiscord: nom } }
 const FICHIER_PSEUDOS = '/etat/pseudos.json';
 const COULEURS = { white: 'Blanc', gray: 'Gris', dark_gray: 'Gris foncé', black: 'Noir', red: 'Rouge', dark_red: 'Rouge foncé', gold: 'Or', yellow: 'Jaune',
   green: 'Vert', dark_green: 'Vert foncé', aqua: 'Cyan', dark_aqua: 'Turquoise', blue: 'Bleu', dark_blue: 'Bleu foncé', light_purple: 'Rose', dark_purple: 'Violet' };
 const STYLES = { normal: 'Normal', gras: 'Gras', italique: 'Italique', gras_italique: 'Gras + italique' };
 const TITRE = /^[\p{L}\p{N} '’!?.&+*_-]{1,16}$/u; // ni crochets, ni <>, ni virgule : ils casseraient la lecture de « list » et du chat
 const TITRES_RESERVES = /^(serveur|discord|annonce)$/i;
+// surnom = pseudo en plusieurs couleurs (codes §), posé avec « nicknamefor » de FTB Essentials ; mêmes lettres que le vrai pseudo.
+const nomColore = nom => ({ text: pseudos.joueurs[nom]?.surnom ?? nom, color: pseudos.joueurs[nom]?.couleur ?? 'white' });
 let pseudos = {
   joueurs: { LustyFR: { couleur: 'gold' }, GeoNight__: { couleur: 'aqua' }, Nehtars: { couleur: 'green' }, Aneyrah: { couleur: 'light_purple' } },
   liens: { '217255439111290880': 'GeoNight__', '186565250827419648': 'Nehtars' },
@@ -32,7 +34,7 @@ let pseudos = {
 const titresVus = new Map(); // « [Boss] Nom » → « Nom », y compris les anciens titres
 const noterTitres = () => { for (const [nom, c] of Object.entries(pseudos.joueurs)) if (c.titre) titresVus.set(`[${c.titre}] ${nom}`, nom); };
 // Le serveur répond avec le nom affiché (titre compris) : on remet le vrai pseudo avant toute lecture.
-const sansTitres = t => { for (const [affiche, nom] of titresVus) t = t.replaceAll(affiche, nom); return t; };
+const sansTitres = t => { t = t.replace(/§./g, ''); for (const [affiche, nom] of titresVus) t = t.replaceAll(affiche, nom); return t; };
 
 async function chargerPseudos() {
   try { pseudos = JSON.parse(await fs.readFile(FICHIER_PSEUDOS, 'utf8')); }
@@ -69,7 +71,13 @@ async function modifierPseudo(nom, action, { texte, couleur, style }, auteur) {
     if (!c.titre) return { erreur: 'Choisis d\'abord un titre.' };
     if (action === 'style') c.style = style; else c.couleurTitre = couleur;
   } else c = {};
-  try { await appliquerPseudo(nom, c); } catch (e) { return { erreur: e.message }; }
+  try {
+    if (pseudos.joueurs[nom]?.surnom && (action === 'couleur' || action === 'reset')) {
+      if (/No player/i.test(await rcon('nicknamefor ' + nom))) return { erreur: nom + ' doit être connecté en jeu pour changer sa couleur.' };
+      delete c.surnom;
+    }
+    await appliquerPseudo(nom, c);
+  } catch (e) { return { erreur: e.message }; }
   pseudos.joueurs[nom] = c;
   await sauverPseudos();
   console.log(`Pseudo de ${nom} modifié par ${auteur} : ${JSON.stringify(c)}`);
@@ -100,7 +108,7 @@ async function pseudoEnJeu(nom, demande) {
   const r = await modifierPseudo(nom, action, o, nom + ' (en jeu)');
   if (r.erreur) return dire({ text: r.erreur, color: 'red' });
   const c = r.choix;
-  return dire({ text: 'Ton pseudo : ', color: 'gray' }, prefixeTitre(c), { text: nom, color: c.couleur ?? 'white' });
+  return dire({ text: 'Ton pseudo : ', color: 'gray' }, prefixeTitre(c), nomColore(nom));
 }
 
 async function suivreChat(fichier = '/logs/latest.log') {
@@ -282,14 +290,16 @@ async function initHud() {
   await hud.envoyer('scoreboard objectives setdisplay below_name infos');
 }
 
+const vraisNoms = t => [...(t ?? '').matchAll(/([A-Za-z0-9_]{3,16}) \([0-9a-f-]{36}\)/g)].map(m => m[1]);
 async function tourHud() {
   if (hudEnCours) return;
   hudEnCours = true;
   try {
-    const liste = (await hud.envoyer('list')).split('\n').find(l => /^There are \d+ of a max of \d+ players online/.test(l.trim()));
+    // « list uuids » donne le vrai pseudo ; « list » donne le nom affiché (surnom, titre), d'où de fausses arrivées.
+    const liste = (await hud.envoyer('list uuids')).split('\n').find(l => /^There are \d+ of a max of \d+ players online/.test(l.trim()));
     if (!liste) return; // réponse mélangée : on réessaie au prochain tour
     const m = liste.trim().match(/online:?\s*(.*)$/);
-    const noms = (m?.[1] ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    const noms = vraisNoms(m?.[1]);
     // Arrivées et départs (rien au premier tour, pour ne pas tout annoncer au démarrage du bot)
     if (enLignePrecedent) {
       for (const n of noms.filter(x => !enLignePrecedent.has(x))) {
@@ -358,7 +368,7 @@ async function tourHud() {
       const morceaux = [];
       for (const a of autres) {
         if (morceaux.length) morceaux.push({ text: '   ' });
-        morceaux.push({ text: `${a.nom} `, color: pseudos.joueurs[a.nom]?.couleur ?? 'white' });
+        morceaux.push(nomColore(a.nom), { text: ' ' });
         if (a.dim !== j.dim) { morceaux.push({ text: `(${nomDimension(a.dim)})`, color: 'gray' }); continue; }
         const dx = a.x - j.x, dz = a.z - j.z, dy = a.y - j.y;
         const cible = Math.atan2(-dx, dz) * 180 / Math.PI;
@@ -392,10 +402,10 @@ async function demanderAuVps(type, attente = 240000) {
 async function lireEtat() {
   const etat = { enLigne: false, joueurs: [], max: 0, tps: null, mspt: null };
   try {
-    const liste = await rcon('list');
+    const liste = await rcon('list uuids');
     const m = liste.match(/There are (\d+) of a max of (\d+) players online:?[ \t]*(.*)/);
     etat.enLigne = true;
-    if (m) { etat.max = +m[2]; etat.joueurs = m[3].split(',').map(s => s.trim()).filter(Boolean); }
+    if (m) { etat.max = +m[2]; etat.joueurs = vraisNoms(m[3]); }
     const lignes = (await rcon('neoforge tps')).split('\n');
     const l = lignes.find(x => /^Overall/i.test(x)) ?? lignes.find(x => /^Overworld/i.test(x)) ?? '';
     const t = l.match(/([\d.]+) TPS \(([\d.]+) ms/);
@@ -486,6 +496,39 @@ async function majStatut(salon) {
   const msg = await salon.send({ embeds: [embed] });
   await msg.pin().catch(e => console.log('Épinglage impossible :', e.message));
   await fs.writeFile(ETAT, JSON.stringify({ messageId: msg.id }));
+}
+
+// ---------- Guide épinglé (mis à jour à chaque démarrage du bot) ----------
+const AIDE = '/etat/aide.json';
+function embedsAide() {
+  return [
+    new EmbedBuilder().setColor(0x1e7bff).setTitle('🎨 Personnaliser ton pseudo en jeu')
+      .setDescription('Deux façons de faire, au choix. Le résultat se voit en jeu, ton pseudo Discord ne change pas.')
+      .addFields(
+        { name: '💬 Ici, sur Discord', value: '`/pseudo couleur` · la couleur de ton pseudo\n`/pseudo titre` · un titre devant, ex. **[Boss]** (sans texte : l\'enlève)\n`/pseudo style` · titre en gras ou en italique\n`/pseudo reset` · retour au pseudo de base' },
+        { name: '🎮 Dans le chat du jeu', value: '`!pseudo` · l\'aide et les couleurs\n`!pseudo couleur rouge`\n`!pseudo titre Boss`\n`!pseudo couleur-titre or`\n`!pseudo style gras`\n`!pseudo reset`' },
+        { name: 'Couleurs', value: Object.values(COULEURS).join(', ') },
+        { name: 'Titre', value: '16 caractères max, sans emoji ni crochets.\nSi `/pseudo` dit que ton compte n\'est pas associé, demande à un admin, ou utilise `!pseudo` en jeu.' }),
+    new EmbedBuilder().setColor(0x57f287).setTitle('📖 Commandes pour tout le monde')
+      .setDescription('`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/pseudo` · personnaliser ton pseudo\n\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
+    new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
+      .addFields(
+        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console\n`/meteo changer` · changer la météo' },
+        { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · liste, ajouter, retirer\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir\n`/pseudo lier` · associer un membre Discord à son pseudo Minecraft\n`/pseudo` avec l\'option `joueur` · modifier le pseudo d\'un autre' }),
+  ];
+}
+async function majAide(salon) {
+  const embeds = embedsAide();
+  let id = null;
+  try { id = JSON.parse(await fs.readFile(AIDE, 'utf8')).messageId; } catch {}
+  if (id) {
+    try { const msg = await salon.messages.fetch(id); await msg.edit({ embeds }); return console.log('Guide mis à jour'); }
+    catch (e) { if (e.code !== 10008) throw e; } // 10008 = message supprimé : on le recrée
+  }
+  const msg = await salon.send({ embeds });
+  await fs.writeFile(AIDE, JSON.stringify({ messageId: msg.id }));
+  await msg.pin();
+  console.log('Guide envoyé et épinglé');
 }
 
 // ---------- Commandes ----------
@@ -824,6 +867,7 @@ if (!DISCORD_TOKEN) {
     salonDiscord = salon;
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
+    await majAide(salon).catch(e => console.log('Guide :', e.message));
     const boucle = () => majStatut(salon).catch(e => console.log('Statut :', e.message));
     await boucle(); setInterval(boucle, 60000);
   });

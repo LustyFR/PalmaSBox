@@ -82,6 +82,7 @@ Admins (Gérer le serveur) : `/pseudo … joueur:<nom>` `/pseudo lier` `/sauvega
 Autres fonctions du bot :
 - Chat **dans les deux sens** (Discord → jeu en `[Discord] nom : message`).
 - Message de statut **épinglé**, mis à jour chaque minute.
+- **Guide épinglé** (2026-12-18) : pseudos + toutes les commandes. Texte dans `embedsAide()` de `bot/index.js`, message mis à jour à chaque démarrage du bot (id dans `bot-etat/aide.json`). À compléter à chaque nouvelle commande.
 - Phrases drôles : morts (selon la cause + paliers 1/10/25/50/100), arrivées, départs, coucher.
 - **Affichage en jeu** (1 fois/s) : cœurs dans le Tab, « ❤ vie ☠ morts » sous le pseudo, flèche + distance vers les autres joueurs au-dessus de la hotbar.
 - **Vision nocturne infinie** : remise toutes les 3 s à qui l'a perdue (mort, lait).
@@ -103,7 +104,7 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Phantoms | désactivés |
 | Annonces de progrès | masquées |
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
-| Pseudos (couleur, titre) | `/pseudo` sur Discord ou `!pseudo` dans le chat du jeu (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par ces commandes, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît |
+| Pseudos (couleur, titre) | `/pseudo` sur Discord ou `!pseudo` dans le chat du jeu (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par ces commandes, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît. LustyFR : `[Explorateur]` or gras + pseudo bleu gras (`surnom` `§9§lLustyFR`), à sa demande. **Gras ou plusieurs couleurs sur le pseudo lui-même** (pas prévu par `/pseudo`) : champ `surnom` avec codes `§` dans `pseudos.json` + `nicknamefor <nom> <surnom>` (FTB Essentials, joueur connecté ; les codes `&` et `&#hex` ne marchent pas). Garder les mêmes lettres que le vrai pseudo. Présences lues avec `list uuids` (vrai pseudo), pas `list` |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
 | Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h — **terminée le 2026-12-17** (250 950 / 251 001 chunks) |
