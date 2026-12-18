@@ -43,15 +43,85 @@ async function sauverPseudos() {
   await fs.writeFile(FICHIER_PSEUDOS + '.tmp', JSON.stringify(pseudos, null, 2));
   await fs.rename(FICHIER_PSEUDOS + '.tmp', FICHIER_PSEUDOS);
 }
+const prefixeTitre = c => c.titre
+  ? { text: `[${c.titre}] `, color: c.couleurTitre ?? c.couleur ?? 'white', bold: /gras/.test(c.style ?? ''), italic: /italique/.test(c.style ?? '') } : '';
 async function appliquerPseudo(nom, c) {
   if (c.titre) titresVus.set(`[${c.titre}] ${nom}`, nom);
   const equipe = 'pseudo_' + nom;
-  const gras = /gras/.test(c.style ?? ''), italique = /italique/.test(c.style ?? '');
-  const prefixe = c.titre ? { text: `[${c.titre}] `, color: c.couleurTitre ?? c.couleur ?? 'white', bold: gras, italic: italique } : '';
   await rcon('team add ' + equipe); // déjà créée : sans effet
-  for (const cmd of [`team modify ${equipe} color ${c.couleur ?? 'reset'}`, `team modify ${equipe} prefix ${JSON.stringify(prefixe)}`, `team join ${equipe} ${nom}`]) {
+  for (const cmd of [`team modify ${equipe} color ${c.couleur ?? 'reset'}`, `team modify ${equipe} prefix ${JSON.stringify(prefixeTitre(c))}`, `team join ${equipe} ${nom}`]) {
     const out = await rcon(cmd);
     if (/Unknown|Incorrect|Invalid|Expected|Malformed|<--\[HERE\]/i.test(out)) throw new Error(out.split('\n')[0]);
+  }
+}
+
+// Règles communes à /pseudo (Discord) et !pseudo (chat du jeu). Renvoie { choix } ou { erreur }.
+async function modifierPseudo(nom, action, { texte, couleur, style }, auteur) {
+  let c = { ...pseudos.joueurs[nom] };
+  if (action === 'couleur') c.couleur = couleur;
+  else if (action === 'titre') {
+    const titre = (texte ?? '').replace(/\s+/g, ' ').trim();
+    if (titre && !TITRE.test(titre)) return { erreur: 'Titre invalide : 16 caractères max, lettres, chiffres, espaces et ! ? . & + * _ - \' seulement (pas d\'emoji ni de crochets).' };
+    if (TITRES_RESERVES.test(titre)) return { erreur: 'Ce titre est réservé aux messages du serveur.' };
+    if (titre) { c.titre = titre; if (couleur) c.couleurTitre = couleur; }
+    else { delete c.titre; delete c.couleurTitre; delete c.style; }
+  } else if (action === 'couleur-titre' || action === 'style') {
+    if (!c.titre) return { erreur: 'Choisis d\'abord un titre.' };
+    if (action === 'style') c.style = style; else c.couleurTitre = couleur;
+  } else c = {};
+  try { await appliquerPseudo(nom, c); } catch (e) { return { erreur: e.message }; }
+  pseudos.joueurs[nom] = c;
+  await sauverPseudos();
+  console.log(`Pseudo de ${nom} modifié par ${auteur} : ${JSON.stringify(c)}`);
+  return { choix: c };
+}
+
+// ---------- !pseudo dans le chat du jeu (lu dans le journal du serveur) ----------
+const simple = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+const choisir = (liste, t) => Object.keys(liste).find(k => simple(k) === simple(t) || simple(liste[k]) === simple(t));
+const RE_PSEUDO_JEU = /^\[[^\]]+\] \[Server thread\/INFO\] \[net\.minecraft\.server\.MinecraftServer\/\]: (?:\[Not Secure\] )?<([A-Za-z0-9_]{3,16})> !pseudo\b\s*(.*)$/i;
+const AIDE_PSEUDO = [
+  ['!pseudo couleur rouge', 'couleur de ton pseudo'], ['!pseudo titre Boss', 'titre devant ton pseudo (vide = enlever)'],
+  ['!pseudo couleur-titre or', 'couleur du titre'], ['!pseudo style gras', 'normal, gras, italique, gras italique'], ['!pseudo reset', 'pseudo de base'],
+];
+
+async function pseudoEnJeu(nom, demande) {
+  const dire = (...morceaux) => rcon(`tellraw ${nom} ${JSON.stringify(['', ...morceaux])}`);
+  const listeCouleurs = () => Object.entries(COULEURS).flatMap(([id, n], k) => [{ text: k ? ', ' : 'Couleurs : ', color: 'gray' }, { text: n, color: id }]);
+  const [, mot, reste] = demande.trim().match(/^(\S*)\s*(.*)$/);
+  const action = { couleur: 'couleur', titre: 'titre', 'couleur-titre': 'couleur-titre', style: 'style', reset: 'reset' }[mot.toLowerCase()];
+  if (!action) {
+    await dire({ text: 'Personnaliser ton pseudo :', color: 'gold' }, ...AIDE_PSEUDO.flatMap(([cmd, t]) => [{ text: '\n' + cmd, color: 'yellow' }, { text: ' » ' + t, color: 'gray' }]));
+    return dire(...listeCouleurs());
+  }
+  const o = { texte: reste };
+  if (action.startsWith('couleur') && !(o.couleur = choisir(COULEURS, reste))) return dire({ text: 'Couleur inconnue. ', color: 'red' }, ...listeCouleurs());
+  if (action === 'style' && !(o.style = choisir(STYLES, reste))) return dire({ text: 'Style inconnu : normal, gras, italique ou gras italique.', color: 'red' });
+  const r = await modifierPseudo(nom, action, o, nom + ' (en jeu)');
+  if (r.erreur) return dire({ text: r.erreur, color: 'red' });
+  const c = r.choix;
+  return dire({ text: 'Ton pseudo : ', color: 'gray' }, prefixeTitre(c), { text: nom, color: c.couleur ?? 'white' });
+}
+
+async function suivreChat(fichier = '/logs/latest.log') {
+  let position = (await fs.stat(fichier).catch(() => null))?.size ?? 0, reste = Buffer.alloc(0);
+  for (;; await pause(1000)) {
+    try {
+      const { size } = await fs.stat(fichier);
+      if (size < position) { position = 0; reste = Buffer.alloc(0); } // nouveau journal (redémarrage du serveur)
+      if (size === position) continue;
+      const f = await fs.open(fichier);
+      let lu;
+      try { const b = Buffer.alloc(Math.min(size - position, 4 << 20)); lu = b.subarray(0, (await f.read(b, 0, b.length, position)).bytesRead); } finally { await f.close(); }
+      position += lu.length;
+      reste = Buffer.concat([reste, lu]);
+      const fin = reste.lastIndexOf(10) + 1, lignes = reste.toString('utf8', 0, fin).split('\n');
+      reste = Buffer.from(reste.subarray(fin));
+      for (const l of lignes) {
+        const m = sansTitres(l.trimEnd()).match(RE_PSEUDO_JEU);
+        if (m) await pseudoEnJeu(m[1], m[2]).catch(e => console.log('!pseudo :', e.message));
+      }
+    } catch (e) { if (e.code !== 'ENOENT') console.log('Chat du jeu :', e.message); }
   }
 }
 
@@ -706,23 +776,10 @@ async function executer(i) {
       }
       const nom = connu ?? pseudos.liens[i.user.id] ?? (i.user.id === i.guild?.ownerId ? 'LustyFR' : null);
       if (!nom) return prive('Ton compte Discord n\'est pas encore associé à un pseudo Minecraft. Demande à un admin de faire /pseudo lier.');
-      let c = { ...pseudos.joueurs[nom] };
-      if (sous === 'couleur') c.couleur = i.options.getString('couleur');
-      else if (sous === 'titre') {
-        const titre = (i.options.getString('texte') ?? '').replace(/\s+/g, ' ').trim();
-        if (titre && !TITRE.test(titre)) return prive('Titre invalide : lettres, chiffres, espaces et ! ? . & + * _ - \' seulement (pas d\'emoji ni de crochets).');
-        if (TITRES_RESERVES.test(titre)) return prive('Ce titre est réservé aux messages du serveur.');
-        if (titre) { c.titre = titre; const ct = i.options.getString('couleur'); if (ct) c.couleurTitre = ct; }
-        else { delete c.titre; delete c.couleurTitre; }
-      } else if (sous === 'style') {
-        if (!c.titre) return prive('Le style s\'applique au titre : choisis d\'abord un titre avec /pseudo titre.');
-        c.style = i.options.getString('style');
-      } else c = {};
       await i.deferReply({ flags: MessageFlags.Ephemeral });
-      try { await appliquerPseudo(nom, c); } catch (e) { return i.editReply(`❌ ${e.message}`); }
-      pseudos.joueurs[nom] = c;
-      await sauverPseudos();
-      console.log(`Pseudo de ${nom} modifié par ${i.user.username} : ${JSON.stringify(c)}`);
+      const r = await modifierPseudo(nom, sous, { texte: i.options.getString('texte'), couleur: i.options.getString('couleur'), style: i.options.getString('style') }, i.user.username);
+      if (r.erreur) return i.editReply(`❌ ${r.erreur}`);
+      const c = r.choix;
       return i.editReply(`✅ En jeu : **${c.titre ? `[${c.titre}] ` : ''}${nom}** · couleur : ${COULEURS[c.couleur] ?? 'de base'}${c.titre ? ` · titre : ${COULEURS[c.couleurTitre ?? c.couleur] ?? 'Blanc'}, ${STYLES[c.style ?? 'normal'].toLowerCase()}` : ''}`);
     }
 
@@ -754,6 +811,7 @@ const lancerHud = async () => {
   setInterval(() => hud.envoyer(VISION).catch(() => {}), 3000);
 };
 lancerHud();
+suivreChat();
 if (!DISCORD_TOKEN) {
   console.log('DISCORD_BOT_TOKEN absent du .env : le bot attend son jeton.');
   setInterval(() => {}, 1 << 30);

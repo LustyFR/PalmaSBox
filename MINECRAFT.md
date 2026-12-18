@@ -76,6 +76,7 @@ Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
 ## 3. Bot Discord : commandes
 
 Tout le monde : `/statut` `/joueurs` `/stats` `/chunky` `/meteo` `/pseudo couleur|titre|style|reset` (chacun pour son propre pseudo)
+Dans le **chat du jeu** (2026-12-18) : `!pseudo couleur|titre|couleur-titre|style|reset`, `!pseudo` seul = aide. Mêmes règles que `/pseudo`, sans lien Discord. Le bot lit `logs/latest.log` chaque seconde (`suivreChat`) ; `discord-notif.sh` ne relaie pas ces messages sur Discord.
 Admins (Gérer le serveur) : `/pseudo … joueur:<nom>` `/pseudo lier` `/sauvegarde` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/sauvegardes` `/journal` `/performances` `/meteo changer`
 
 Autres fonctions du bot :
@@ -102,7 +103,7 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Phantoms | désactivés |
 | Annonces de progrès | masquées |
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
-| Pseudos (couleur, titre) | Commande Discord `/pseudo` (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par `/pseudo`, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît |
+| Pseudos (couleur, titre) | `/pseudo` sur Discord ou `!pseudo` dans le chat du jeu (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par ces commandes, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
 | Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h — **terminée le 2026-12-17** (250 950 / 251 001 chunks) |
