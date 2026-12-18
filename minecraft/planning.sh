@@ -17,7 +17,8 @@ case "$1" in
     dire "Redémarrage quotidien dans 5 minutes."; sleep 240
     dire "Redémarrage quotidien dans 1 minute !"; sleep 50
     dire "Redémarrage dans 10 secondes !"; sleep 10; fi
-    docker restart -t 90 mc
+    # Recrée le conteneur pour prendre en compte .env et docker-compose.yml (ex. ADMINS)
+    (cd /home/debian/minecraft && docker compose up -d --no-deps --force-recreate -t 90 mc) || docker restart -t 90 mc
     for i in $(seq 1 60); do r "list" | grep -q "players online" && break; sleep 10; done
     ;;
   verif-pack)

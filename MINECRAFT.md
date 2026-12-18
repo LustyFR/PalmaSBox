@@ -27,11 +27,12 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 
 | Minecraft | Discord | Rôle |
 |---|---|---|
-| LustyFR | Lusty | **admin (op)**, propriétaire |
+| LustyFR | Lusty | propriétaire, **plus op** depuis le 2026-12-18 (à sa demande : même niveau que les autres, les commandes passent par Claude ou le bot) |
 | GeoNight__ | geonight. (217255439111290880) | joueur |
 | Nehtars | nehtars (186565250827419648) | joueur |
 
-Whitelist active (`JOUEURS` et `ADMINS` dans `.env`).
+Whitelist active (`JOUEURS` dans `.env`). `ADMINS` est **vide** exprès : ne pas y remettre LustyFR.
+Aneyrah est aussi dans la whitelist du serveur (pas dans `JOUEURS`).
 
 ### Discord
 
@@ -65,7 +66,7 @@ RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libr
 |---|---|
 | `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
 | `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage) déposées dans `bot-demandes/` (pas de socket Docker dans le bot) |
-| `minecraft-redemarrage.timer` | **05:00 une fois par nuit** → avertissements en jeu (sautés si personne n'est connecté) puis redémarrage. Les 4 redémarrages de nuit et les minuteurs Chunky ont été retirés le 2026-12-18 (Chunky terminé) |
+| `minecraft-redemarrage.timer` | **05:00 une fois par nuit** → avertissements en jeu (sautés si personne n'est connecté) puis redémarrage en **recréant** le conteneur (prend en compte `.env` et `docker-compose.yml`). Les 4 redémarrages de nuit et les minuteurs Chunky ont été retirés le 2026-12-18 (Chunky terminé) |
 | `minecraft-verif-pack.timer` | 12:00 → message Discord si une nouvelle version du pack sort (une fois par version, `.version-notifiee`) |
 
 Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
@@ -74,8 +75,8 @@ Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
 
 ## 3. Bot Discord : commandes
 
-Tout le monde : `/statut` `/joueurs` `/stats` `/chunky` `/meteo`
-Admins (Gérer le serveur) : `/sauvegarde` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/sauvegardes` `/journal` `/performances` `/meteo changer`
+Tout le monde : `/statut` `/joueurs` `/stats` `/chunky` `/meteo` `/pseudo couleur|titre|style|reset` (chacun pour son propre pseudo)
+Admins (Gérer le serveur) : `/pseudo … joueur:<nom>` `/pseudo lier` `/sauvegarde` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/sauvegardes` `/journal` `/performances` `/meteo changer`
 
 Autres fonctions du bot :
 - Chat **dans les deux sens** (Discord → jeu en `[Discord] nom : message`).
@@ -101,6 +102,7 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Phantoms | désactivés |
 | Annonces de progrès | masquées |
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
+| Pseudos (couleur, titre) | Commande Discord `/pseudo` (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par `/pseudo`, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
 | MOTD | 2 lignes en couleur + icône `server-icon.png` (64×64) |
 | Pré-génération | Chunky, carré rayon **4000** centré sur leur base **x 4260, z −680**, seulement 1 h–9 h — **terminée le 2026-12-17** (250 950 / 251 001 chunks) |

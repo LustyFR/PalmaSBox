@@ -17,6 +17,44 @@ const pourMinecraft = cmd => /^(tellraw|title)\b/.test(cmd)
   ? cmd.replace(/[\u{10000}-\u{10FFFF}]/gu, '').replace(/[️‍⃣]/g, '').replace(/ {2,}/g, ' ')
   : cmd;
 
+// ---------- Pseudos : couleur + titre « [Boss] Nom » (équipes vanilla pseudo_<nom>) ----------
+// Choix gardés dans /etat/pseudos.json : { joueurs: { nom: { couleur, titre, couleurTitre, style } }, liens: { idDiscord: nom } }
+const FICHIER_PSEUDOS = '/etat/pseudos.json';
+const COULEURS = { white: 'Blanc', gray: 'Gris', dark_gray: 'Gris foncé', black: 'Noir', red: 'Rouge', dark_red: 'Rouge foncé', gold: 'Or', yellow: 'Jaune',
+  green: 'Vert', dark_green: 'Vert foncé', aqua: 'Cyan', dark_aqua: 'Turquoise', blue: 'Bleu', dark_blue: 'Bleu foncé', light_purple: 'Rose', dark_purple: 'Violet' };
+const STYLES = { normal: 'Normal', gras: 'Gras', italique: 'Italique', gras_italique: 'Gras + italique' };
+const TITRE = /^[\p{L}\p{N} '’!?.&+*_-]{1,16}$/u; // ni crochets, ni <>, ni virgule : ils casseraient la lecture de « list » et du chat
+const TITRES_RESERVES = /^(serveur|discord|annonce)$/i;
+let pseudos = {
+  joueurs: { LustyFR: { couleur: 'gold' }, GeoNight__: { couleur: 'aqua' }, Nehtars: { couleur: 'green' }, Aneyrah: { couleur: 'light_purple' } },
+  liens: { '217255439111290880': 'GeoNight__', '186565250827419648': 'Nehtars' },
+};
+const titresVus = new Map(); // « [Boss] Nom » → « Nom », y compris les anciens titres
+const noterTitres = () => { for (const [nom, c] of Object.entries(pseudos.joueurs)) if (c.titre) titresVus.set(`[${c.titre}] ${nom}`, nom); };
+// Le serveur répond avec le nom affiché (titre compris) : on remet le vrai pseudo avant toute lecture.
+const sansTitres = t => { for (const [affiche, nom] of titresVus) t = t.replaceAll(affiche, nom); return t; };
+
+async function chargerPseudos() {
+  try { pseudos = JSON.parse(await fs.readFile(FICHIER_PSEUDOS, 'utf8')); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; await sauverPseudos(); }
+  noterTitres();
+}
+async function sauverPseudos() {
+  await fs.writeFile(FICHIER_PSEUDOS + '.tmp', JSON.stringify(pseudos, null, 2));
+  await fs.rename(FICHIER_PSEUDOS + '.tmp', FICHIER_PSEUDOS);
+}
+async function appliquerPseudo(nom, c) {
+  if (c.titre) titresVus.set(`[${c.titre}] ${nom}`, nom);
+  const equipe = 'pseudo_' + nom;
+  const gras = /gras/.test(c.style ?? ''), italique = /italique/.test(c.style ?? '');
+  const prefixe = c.titre ? { text: `[${c.titre}] `, color: c.couleurTitre ?? c.couleur ?? 'white', bold: gras, italic: italique } : '';
+  await rcon('team add ' + equipe); // déjà créée : sans effet
+  for (const cmd of [`team modify ${equipe} color ${c.couleur ?? 'reset'}`, `team modify ${equipe} prefix ${JSON.stringify(prefixe)}`, `team join ${equipe} ${nom}`]) {
+    const out = await rcon(cmd);
+    if (/Unknown|Incorrect|Invalid|Expected|Malformed|<--\[HERE\]/i.test(out)) throw new Error(out.split('\n')[0]);
+  }
+}
+
 // ---------- RCON (une connexion par commande) ----------
 function rcon(cmd, delai = 5000) {
   cmd = pourMinecraft(cmd);
@@ -42,7 +80,7 @@ function rcon(cmd, delai = 5000) {
         if (!authentifie) {
           if (id === -1) return fin(new Error('RCON : mot de passe refusé'));
           authentifie = true; s.write(paquet(2, 2, cmd));
-        } else if (id === 2) return fin(null, sansBruit(cmd, corps.replace(/§./g, '').trim()));
+        } else if (id === 2) return fin(null, sansBruit(cmd, sansTitres(corps.replace(/§./g, '')).trim()));
       }
     });
   });
@@ -73,7 +111,7 @@ class RconPersistant {
           this.buf = this.buf.subarray(len + 4);
           if (id === 1) resolve();
           else if (id === -1) casse(new Error('RCON : mot de passe refusé'));
-          else { const a = this.attente.get(id); if (a) { this.attente.delete(id); a.resolve(corps.replace(/§./g, '').trim()); } }
+          else { const a = this.attente.get(id); if (a) { this.attente.delete(id); a.resolve(sansTitres(corps.replace(/§./g, '')).trim()); } }
         }
       });
     });
@@ -135,7 +173,7 @@ let salonDiscord = null;
 
 async function causeDeMort(nom) {
   const log = await fs.readFile('/logs/latest.log', 'utf8').catch(() => '');
-  const lignes = log.slice(-60000).split('\n').reverse();
+  const lignes = sansTitres(log.slice(-60000)).split('\n').reverse();
   const l = lignes.find(x => x.includes(`MinecraftServer/]: ${nom} `) && !/ (joined|left) the game| has (made|reached|completed)| lost connection/.test(x));
   return l ? l.split(`MinecraftServer/]: `)[1].trim() : null;
 }
@@ -250,7 +288,7 @@ async function tourHud() {
       const morceaux = [];
       for (const a of autres) {
         if (morceaux.length) morceaux.push({ text: '   ' });
-        morceaux.push({ text: `${a.nom} `, color: 'aqua' });
+        morceaux.push({ text: `${a.nom} `, color: pseudos.joueurs[a.nom]?.couleur ?? 'white' });
         if (a.dim !== j.dim) { morceaux.push({ text: `(${nomDimension(a.dim)})`, color: 'gray' }); continue; }
         const dx = a.x - j.x, dz = a.z - j.z, dy = a.y - j.y;
         const cible = Math.atan2(-dx, dz) * 180 / Math.PI;
@@ -382,6 +420,8 @@ async function majStatut(salon) {
 
 // ---------- Commandes ----------
 const ADMIN = PermissionFlagsBits.ManageGuild;
+const optCouleur = o => o.addChoices(...Object.entries(COULEURS).map(([value, name]) => ({ name, value })));
+const optJoueur = s => s.addStringOption(o => o.setName('joueur').setDescription('Pseudo Minecraft d\'un autre joueur (admins)'));
 const commandes = [
   new SlashCommandBuilder().setName('statut').setDescription('État du serveur Minecraft'),
   new SlashCommandBuilder().setName('joueurs').setDescription('Joueurs connectés'),
@@ -412,6 +452,17 @@ const commandes = [
   new SlashCommandBuilder().setName('chunky').setDescription('Avancement de la pré-génération de la carte'),
   new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs')
     .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft (vide = classement)')),
+  new SlashCommandBuilder().setName('pseudo').setDescription('Personnaliser ton pseudo en jeu : couleur, titre, style')
+    .addSubcommand(s => optJoueur(s.setName('couleur').setDescription('Changer la couleur de ton pseudo').addStringOption(o => optCouleur(o.setName('couleur').setDescription('Couleur du pseudo').setRequired(true)))))
+    .addSubcommand(s => optJoueur(s.setName('titre').setDescription('Mettre un titre devant ton pseudo, ex. [Boss]')
+      .addStringOption(o => o.setName('texte').setDescription('Texte sans crochets, 16 caractères max (vide = enlever le titre)').setMaxLength(16))
+      .addStringOption(o => optCouleur(o.setName('couleur').setDescription('Couleur du titre (sinon celle du pseudo)')))))
+    .addSubcommand(s => optJoueur(s.setName('style').setDescription('Style du titre')
+      .addStringOption(o => o.setName('style').setDescription('Gras, italique…').setRequired(true).addChoices(...Object.entries(STYLES).map(([value, name]) => ({ name, value }))))))
+    .addSubcommand(s => optJoueur(s.setName('reset').setDescription('Revenir au pseudo de base')))
+    .addSubcommand(s => s.setName('lier').setDescription('Associer un membre Discord à son pseudo Minecraft (admins)')
+      .addUserOption(o => o.setName('membre').setDescription('Membre Discord').setRequired(true))
+      .addStringOption(o => o.setName('joueur').setDescription('Pseudo Minecraft').setRequired(true))),
 ];
 const RESERVEES = ['sauvegarde', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
 const nettoyer = t => t.replace(/[\r\n]+/g, ' ').trim();
@@ -640,6 +691,41 @@ async function executer(i) {
         .setFooter({ text: `${pied.text} /stats pseudo pour le détail.` })] });
     }
 
+    case 'pseudo': {
+      const prive = content => i.reply({ content, flags: MessageFlags.Ephemeral });
+      const sous = i.options.getSubcommand(), demande = i.options.getString('joueur')?.trim();
+      if (demande && !admin) return prive('Seuls les administrateurs peuvent modifier le pseudo de quelqu\'un d\'autre.');
+      if (demande && !PSEUDO.test(demande)) return prive('Pseudo Minecraft invalide.');
+      // Respecte les majuscules d'un joueur déjà connu
+      const connu = demande && (Object.keys(pseudos.joueurs).find(n => n.toLowerCase() === demande.toLowerCase()) ?? demande);
+      if (sous === 'lier') {
+        const membre = i.options.getUser('membre');
+        pseudos.liens[membre.id] = connu;
+        await sauverPseudos();
+        return prive(`✅ ${membre} est associé à **${connu}** et peut utiliser /pseudo.`);
+      }
+      const nom = connu ?? pseudos.liens[i.user.id] ?? (i.user.id === i.guild?.ownerId ? 'LustyFR' : null);
+      if (!nom) return prive('Ton compte Discord n\'est pas encore associé à un pseudo Minecraft. Demande à un admin de faire /pseudo lier.');
+      let c = { ...pseudos.joueurs[nom] };
+      if (sous === 'couleur') c.couleur = i.options.getString('couleur');
+      else if (sous === 'titre') {
+        const titre = (i.options.getString('texte') ?? '').replace(/\s+/g, ' ').trim();
+        if (titre && !TITRE.test(titre)) return prive('Titre invalide : lettres, chiffres, espaces et ! ? . & + * _ - \' seulement (pas d\'emoji ni de crochets).');
+        if (TITRES_RESERVES.test(titre)) return prive('Ce titre est réservé aux messages du serveur.');
+        if (titre) { c.titre = titre; const ct = i.options.getString('couleur'); if (ct) c.couleurTitre = ct; }
+        else { delete c.titre; delete c.couleurTitre; }
+      } else if (sous === 'style') {
+        if (!c.titre) return prive('Le style s\'applique au titre : choisis d\'abord un titre avec /pseudo titre.');
+        c.style = i.options.getString('style');
+      } else c = {};
+      await i.deferReply({ flags: MessageFlags.Ephemeral });
+      try { await appliquerPseudo(nom, c); } catch (e) { return i.editReply(`❌ ${e.message}`); }
+      pseudos.joueurs[nom] = c;
+      await sauverPseudos();
+      console.log(`Pseudo de ${nom} modifié par ${i.user.username} : ${JSON.stringify(c)}`);
+      return i.editReply(`✅ En jeu : **${c.titre ? `[${c.titre}] ` : ''}${nom}** · couleur : ${COULEURS[c.couleur] ?? 'de base'}${c.titre ? ` · titre : ${COULEURS[c.couleurTitre ?? c.couleur] ?? 'Blanc'}, ${STYLES[c.style ?? 'normal'].toLowerCase()}` : ''}`);
+    }
+
     case 'performances': {
       await i.deferReply({ flags: MessageFlags.Ephemeral });
       try {
@@ -658,8 +744,9 @@ async function executer(i) {
 }
 
 // ---------- Démarrage ----------
+await chargerPseudos(); // avant l'affichage en jeu : sans les titres connus, les noms seraient mal lus
 const lancerHud = async () => {
-  try { await initHud(); } catch { return setTimeout(lancerHud, 10000); }
+  try { await initHud(); for (const [nom, c] of Object.entries(pseudos.joueurs)) await appliquerPseudo(nom, c).catch(e => console.log('Pseudo de ' + nom + ' :', e.message)); } catch { return setTimeout(lancerHud, 10000); }
   console.log('Affichage en jeu actif');
   setInterval(tourHud, 1000);
   // Vision nocturne permanente : remise après une mort (ou du lait) à ceux qui ne l'ont plus
