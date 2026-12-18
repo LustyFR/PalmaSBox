@@ -65,10 +65,7 @@ RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libr
 |---|---|
 | `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
 | `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage) déposées dans `bot-demandes/` (pas de socket Docker dans le bot) |
-| `minecraft-chunky-debut.timer` | 01:00 → `chunky continue` |
-| `minecraft-chunky-reprise.timer` | 01:00–08:45 toutes les 15 min → `chunky continue` (relance après plantage/redémarrage) |
-| `minecraft-chunky-fin.timer` | 09:00 → `chunky pause` |
-| `minecraft-redemarrage.timer` | 02:25, 03:55, 05:25, 06:55 → avertissements en jeu (sautés si personne n'est connecté) puis redémarrage (vide la mémoire que Chunky remplit) |
+| `minecraft-redemarrage.timer` | **05:00 une fois par nuit** → avertissements en jeu (sautés si personne n'est connecté) puis redémarrage. Les 4 redémarrages de nuit et les minuteurs Chunky ont été retirés le 2026-12-18 (Chunky terminé) |
 | `minecraft-verif-pack.timer` | 12:00 → message Discord si une nouvelle version du pack sort (une fois par version, `.version-notifiee`) |
 
 Tous lancent `planning.sh <action>` via `minecraft-planning@.service`.
@@ -120,8 +117,9 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 
 0. **Mémoire (2026-12-15)** : le VPS a 11,4 Go, Java en prend ~9 Go (heap 8 Go fixe). Chunky + les mods de
    génération remplissent les 8 Go en ~2 h → `OutOfMemoryError`, serveur figé (« unhealthy », RCON refusé,
-   sauvegardes en échec). Parades : redémarrage toutes les 1 h 30 la nuit, `JVM_XX_OPTS=-XX:+ExitOnOutOfMemoryError`
-   (Java s'arrête net, Docker relance), minuteur `chunky-reprise`. Ne pas monter le heap au-delà de 8 Go ici.
+   sauvegardes en échec). Parades : `JVM_XX_OPTS=-XX:+ExitOnOutOfMemoryError` (Java s'arrête net, Docker relance),
+   et pendant Chunky un redémarrage toutes les 1 h 30 la nuit (retiré le 2026-12-18 : à remettre si on relance une
+   pré-génération). Ne pas monter le heap au-delà de 8 Go ici.
 0000. **Disque plein (2026-12-17)** : le mod **FTB Backups 3** du pack faisait ses propres copies toutes les 2 h
    dans `data/ftbbackups3/` (16 Go), et mc-backup les recopiait → archives de 13–19 Go, disque 99 Go à 100 %.
    Corrigé : `auto: false` dans `config/ftbbackups3-server.json5`, dossier exclu de mc-backup, vidé. Ne pas le réactiver.

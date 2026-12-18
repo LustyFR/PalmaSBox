@@ -1,7 +1,0 @@
-[Unit]
-Description=Minecraft : relance Chunky s'il s'est arrêté (01:15–08:45, heure de Bruxelles)
-[Timer]
-OnCalendar=*-*-* 01..08:00/15:00 Europe/Brussels
-Unit=minecraft-planning@chunky-reprise.service
-[Install]
-WantedBy=timers.target

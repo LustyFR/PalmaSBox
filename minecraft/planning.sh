@@ -19,8 +19,7 @@ case "$1" in
     dire "Redémarrage dans 10 secondes !"; sleep 10; fi
     docker restart -t 90 mc
     for i in $(seq 1 60); do r "list" | grep -q "players online" && break; sleep 10; done
-    heure=$(TZ=Europe/Brussels date +%-H)
-    if [ "$heure" -ge 1 ] && [ "$heure" -lt 9 ]; then sleep 30; r "chunky continue"; fi ;;
+    ;;
   verif-pack)
     # Prévient dans Discord quand une nouvelle version de FTB Evolution 2 sort (une seule fois par version).
     cd /home/debian/minecraft
