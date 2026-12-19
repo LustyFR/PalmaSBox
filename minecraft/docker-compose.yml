@@ -1,4 +1,4 @@
-# Serveur Minecraft FTB Evolution 2 (pack 135, version 1.13.0 = 100680)
+# Serveur Minecraft FTB Evolution 2 (pack 135, version 1.13.1 = 100686)
 services:
   mc:
     image: itzg/minecraft-server:java25
@@ -10,7 +10,7 @@ services:
       EULA: "TRUE"
       TYPE: FTBA
       FTB_MODPACK_ID: "135"
-      FTB_MODPACK_VERSION_ID: "100680"
+      FTB_MODPACK_VERSION_ID: "100686"
       MEMORY: 8G
       USE_AIKAR_FLAGS: "true"
       # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)

@@ -54,7 +54,7 @@ Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner a
 
 | Conteneur | Rôle |
 |---|---|
-| `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100680** (= v1.13.0), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
+| `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100686** (= v1.13.1), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
 | `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, on garde **toujours les 2 dernières, jamais plus** (`PRUNE_BACKUPS_COUNT=2`, `PRUNE_BACKUPS_DAYS=365` = pas de limite d'âge ; `EXCLUDES` retire `ftbbackups3`), ~4 Go chacune, dans `~/minecraft/sauvegardes/` |
 
@@ -102,7 +102,7 @@ Volontairement **absents** : arrêt du serveur, restauration de sauvegarde, `/ca
 | Grief des mobs | **désactivé** (`mob_griefing` false : creepers ne cassent rien ; laine ne repousse pas, villageois ne récoltent pas) |
 | Feu | ne se propage pas (`fire_spread_radius_around_player` 0) |
 | Phantoms | désactivés |
-| Annonces de progrès | masquées |
+| Annonces de progrès | **visibles en jeu** (`show_advancement_messages` true, 2026-12-19, à la demande de Lusty) ; pas relayées sur Discord |
 | Messages admin dans le chat | masqués (`send_command_feedback`, `log_admin_commands`, `command_block_output` false) |
 | Pseudos (couleur, titre) | `/pseudo` sur Discord ou `!pseudo` dans le chat du jeu (2026-12-18). Choix et liens Discord → Minecraft dans `bot-etat/pseudos.json` sur le VPS, réappliqués à chaque démarrage du bot via une équipe vanilla par joueur (`pseudo_<nom>` : couleur + préfixe `[Titre]`). Le propriétaire du Discord vaut LustyFR ; GeoNight et Nehtars sont liés ; **Aneyrah à lier** avec `/pseudo lier`. Passer par ces commandes, pas par `team modify` : `list`, `data get` et le journal renvoient le nom **avec** le titre, que le bot retire (`sansTitres`) seulement s’il le connaît. LustyFR : `[Explorateur]` or gras + pseudo bleu gras (`surnom` `§9§lLustyFR`), à sa demande. **Gras ou plusieurs couleurs sur le pseudo lui-même** (pas prévu par `/pseudo`) : champ `surnom` avec codes `§` dans `pseudos.json` + `nicknamefor <nom> <surnom>` (FTB Essentials, joueur connecté ; les codes `&` et `&#hex` ne marchent pas). Garder les mêmes lettres que le vrai pseudo. Présences lues avec `list uuids` (vrai pseudo), pas `list` |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (`tooManyBackpacksSlowness = false`) |
@@ -176,7 +176,7 @@ Attendu : « Affichage en jeu actif », « Connecté en tant que Minecraft'Bot#7
 version et redémarre, puis affiche les configs modifiées par le pack (copie d'avant dans `/tmp/pack-avant/`).
 Vérifier ensuite nos réglages (sacs à dos, homes, ftbbackups3 `auto: false`, ftbchunks `sum` et `force_load_mode: "always"`, `pause-when-empty-seconds=0`), poster le patch note
 traduit sur Discord (changelog : `api.feed-the-beast.com/v1/modpacks/modpack/135/<id>/changelog`), mettre à jour la version
-dans le `docker-compose.yml` du dépôt. Les 3 joueurs doivent mettre à jour leur launcher. v1.13.0 installée le 2026-12-17.
+dans le `docker-compose.yml` du dépôt. Les 3 joueurs doivent mettre à jour leur launcher. v1.13.1 installée le 2026-12-19 (VPS redémarré dans la foulée, noyau 6.12.122).
 
 **Santé générale**
 ```bash
