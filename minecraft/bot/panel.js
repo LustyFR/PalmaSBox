@@ -10,7 +10,7 @@ const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 const hache = x => createHash('sha256').update(x).digest('hex');
 const lireJson = async (f, defaut) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return defaut; } };
 
-export async function demarrerPanel({ admins, chunky = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
+export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
   const fichiers = new Map();
   for (const f of await fs.readdir(pages)) fichiers.set('/' + f, { type: TYPES[f.split('.').pop()] ?? 'application/octet-stream', corps: await fs.readFile(`${pages}/${f}`) });
   const F_SESSIONS = `${etat}/sessions-panel.json`;
@@ -19,10 +19,11 @@ export async function demarrerPanel({ admins, chunky = null, estMembre = async (
   const cookies = q => Object.fromEntries((q.headers.cookie ?? '').split(';').map(c => c.trim().split('=')).filter(c => c.length === 2));
   const membresVus = new Map(); // appartenance au serveur Discord, revérifiée toutes les 10 min
   const membre = async id => { const c = membresVus.get(id); if (c && Date.now() - c.t < 6e5) return c.ok; const ok = await estMembre(id).catch(() => null); if (ok === null) return c?.ok ?? false; membresVus.set(id, { t: Date.now(), ok }); return ok; };
+  const fondateur = id => gestionAdmins ? gestionAdmins.fondateurs.includes(id) : admins.includes(id); // un admin nommé qui quitte le Discord perd l'accès
   const session = async q => { // seule l'empreinte du cookie est gardée ; le rôle est recalculé à chaque requête
     const id = cookies(q)['__Host-panel']; if (!id) return null;
     const s = sessions.get(hache(id)); if (!s || s.fin <= Date.now()) return null;
-    const admin = admins.includes(s.id); return admin || await membre(s.id) ? { ...s, admin, uuid: comptes[s.id] ?? null } : null;
+    const admin = admins.includes(s.id); return fondateur(s.id) || await membre(s.id) ? { ...s, admin, uuid: comptes[s.id] ?? null } : null;
   };
   // Lien Discord → Minecraft : le joueur écrit « !lier CODE » dans le chat du jeu, ce qui prouve que le compte est à lui
   const F_COMPTES = `${etat}/comptes.json`, comptes = await lireJson(F_COMPTES, {}), codes = new Map();
@@ -90,6 +91,8 @@ export async function demarrerPanel({ admins, chunky = null, estMembre = async (
     quetes: () => monde.pageQuetes(),
     carte: () => monde.carte(),
     chunky: () => chunky.lire(),
+    admins: () => gestionAdmins.lire(),
+    discord: (s, p) => gestionAdmins.chercher(p.get('texte')),
     async outil(s, p) { // mêmes réponses que les commandes Discord en lecture, gardées 20 s
       const nom = p.get('nom'); if (!['meteo', 'performances', 'chunky'].includes(nom)) throw Object.assign(new Error('Inconnu.'), { code: 404 });
       const c = cacheOutils.get(nom); if (c && Date.now() - c.t < 20000) return c.p;
@@ -128,6 +131,8 @@ export async function demarrerPanel({ admins, chunky = null, estMembre = async (
     message: b => ['message', { texte: phrase(b.texte, 240, true) }],
     annonce: b => ['annonce', { texte: phrase(b.texte, 200, true) }],
     commande: b => ['commande', { texte: phrase(b.texte, 1000, true) }],
+    'admin-nommer': b => ['admins-action', { quoi: 'nommer', id: String(b.id ?? '') }],
+    'admin-retirer': b => ['admins-action', { quoi: 'retirer', id: String(b.id ?? '') }],
     chunky: b => ['chunky-action', { quoi: String(b.quoi ?? ''), monde: String(b.monde ?? ''), rayon: b.rayon, x: b.x, z: b.z, duree: b.duree, heure: String(b.heure ?? '') }],
     sauvegarde: () => ['sauvegarde', {}, true],
     redemarrer: () => ['redemarrer', {}, true],
@@ -160,7 +165,7 @@ export async function demarrerPanel({ admins, chunky = null, estMembre = async (
           const p = await chercher('https://discord.com/api/v10/users/@me', { signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${jeton}` } });
           if (!p.ok) throw new Error(`profil ${p.status}`);
           const d = await p.json();
-          if (!admins.includes(d.id) && !await membre(d.id)) { console.log(`Panel : accès refusé à ${d.username} (${d.id})`); return aller('/?erreur=refus'); }
+          if (!fondateur(d.id) && !await membre(d.id)) { console.log(`Panel : accès refusé à ${d.username} (${d.id})`); return aller('/?erreur=refus'); }
           const id = randomBytes(32).toString('hex'), nom = d.global_name ?? d.username;
           sessions.set(hache(id), { id: d.id, nom, avatar: d.avatar ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=64` : null, fin: Date.now() + DUREE });
           await garder(); if (admins.includes(d.id)) historique.noter(nom, 'Panel', 'Connexion au panel');

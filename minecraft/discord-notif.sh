@@ -21,10 +21,10 @@ VERT=5763719; ROUGE=15548997; ORANGE=16753920; BLEU=5814783
 suivre_jeu() {
   while true; do
     docker logs -f --since 1s mc 2>&1 | sed -u 's/\x1b\[[0-9;]*[A-Za-z]//g' | while IFS= read -r l; do
-      if [[ $l == *"/MinecraftServer]: "* && $l =~ $RE_CHAT ]]; then chat "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"; continue; fi
+      if [[ $l == *"/MinecraftServer]: "* && $l =~ $RE_CHAT ]]; then [[ ${BASH_REMATCH[3]} == '!lier'* ]] || chat "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"; continue; fi
       case "$l" in
         *"]: Done ("*)            envoyer "🟢 **Serveur en ligne** (démarré en $(sed -E 's/.*Done \(([0-9.]+)s\).*/\1/' <<<"$l") s)" $VERT ;;
-        # Connexions / déconnexions : annoncées par le bot Discord (phrases drôles), plus ici.
+        # Connexions / déconnexions : annoncées par le bot Discord (+ et −), plus ici.
         *"]: Stopping server"*)   envoyer "🟠 **Le serveur redémarre ou s'arrête**" $ORANGE ;;
         *"[Chunky] Task finished for "*) envoyer "🗺️ **Pré-génération de la carte terminée** ($(sed -E 's/.*Task finished for ([^.]+)\. Processed: ([0-9]+) chunks.*Total time: ([0-9:]+).*/\1 · \2 chunks · \3/' <<<"$l"))" $VERT COMMANDES ;;
       esac

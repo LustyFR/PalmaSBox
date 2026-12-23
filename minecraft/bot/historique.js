@@ -14,6 +14,7 @@ export function lireLigne(brut) {
   const e = x => ({ t: new Date(+a, MOIS[mo], +j, +h, +mi, +s, +ms).getTime(), ...x });
   if (source.startsWith('KubeJS Server')) { // quête finie, écrite par palma_reglages.js ; le titre est ajouté ensuite
     const a = texte.match(/\[Admin\] ([A-Za-z0-9_]{3,16}) (.+)$/); if (a) return e({ type: 'admin', par: a[1], via: 'Jeu', texte: a[2].slice(0, 300) });
+    const li = texte.match(/\[Lier\] ([A-Za-z0-9_]{3,16}) (\d{6})$/); if (li) return e({ type: 'lien', joueur: li[1], texte: `!lier ${li[2]}` });
     const q = texte.match(/\[Quete\] (\{.*\})\s*$/); if (!q) return null;
     try { const x = JSON.parse(q[1]); return e({ type: 'quete', q: x.q, eq: x.e, joueurs: x.j }); } catch { return null; }
   }
@@ -24,7 +25,7 @@ export function lireLigne(brut) {
   const op = texte.match(/^\[(?:\[.{1,40}?\] ?)?([A-Za-z0-9_]{3,16}): (.+)\]$/);
   if (op) return ['Rcon', 'Server'].includes(op[1]) ? null : e({ type: 'admin', par: op[1], via: 'Jeu', texte: op[2].slice(0, 300) });
   const chat = texte.match(/^(?:\[Not Secure\] )?<(?:\[.{1,40}?\] ?)?([A-Za-z0-9_]{3,16})> (.*)$/);
-  if (chat) return e({ type: 'chat', joueur: chat[1], texte: chat[2] });
+  if (chat) return e({ type: /^!lier\b/i.test(chat[2]) ? 'lien' : 'chat', joueur: chat[1], texte: chat[2] });
   const p = texte.match(JOUEUR);
   if (!p) return null;
   const [, joueur, suite] = p;
@@ -59,12 +60,12 @@ export class Historique {
     if (!neufs.length) return;
     this.dernier = Math.max(...neufs.map(e => e.t));
     for (const [i, e] of neufs.entries()) if (e.type === 'quete') neufs[i] = await this.completer(e);
-    await this.ajouter(neufs.filter(e => e.type !== 'quete' || !this.dejaLa(e)));
+    await this.ajouter(neufs.filter(e => e.type !== 'lien' && (e.type !== 'quete' || !this.dejaLa(e)))); // les codes de liaison ne sont pas gardés
     const quetes = neufs.filter(e => e.type === 'quete' && e.t > Date.now() - 120000); // pas d'annonce pour de vieilles lignes relues
     if (quetes.length) this.surQuetes(quetes);
     const progres = neufs.filter(e => e.type === 'progres' && e.t > Date.now() - 120000);
     if (progres.length) this.surProgres(progres);
-    for (const e of neufs) if (e.type === 'chat' && e.t > Date.now() - 120000) await this.surChat(e);
+    for (const e of neufs) if (e.type === 'lien' && e.t > Date.now() - 120000) await this.surChat(e);
   }
   dejaLa(e) { return this.liste.some(x => x.type === 'quete' && x.q === e.q && (x.eq === e.eq || x.t === e.t) && (e.src !== 'log' || Math.abs(x.t - e.t) < 6e5)); }
   async importerQuetes(l) { const n = l.filter(e => !this.dejaLa(e)); if (n.length) await this.ajouter(n); return n.length; }

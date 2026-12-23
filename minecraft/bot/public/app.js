@@ -37,6 +37,21 @@ function demander({ titre, texte, bouton, danger, champs = [] }) {
   d.returnValue = ''; d.showModal(); (d.querySelector('input, select') ?? d.querySelector('[value=non]')).focus();
   return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'oui' ? Object.fromEntries(new FormData(d.querySelector('form'))) : null), { once: true }));
 }
+// Admins du panel : la liste, et la recherche d'un membre du Discord à nommer
+function admins(liste) {
+  const portrait = m => h('span', { class: 'joueur' }, m.avatar && h('img', { src: m.avatar, alt: '', width: 28, height: 28 }), m.nom), res = h('div', { class: 'lignes', 'aria-live': 'polite' });
+  const champ = h('input', { type: 'search', 'aria-label': 'Nom Discord', placeholder: 'Nom sur le Discord', minlength: 2, maxlength: 32, required: true });
+  const chercher = async e => {
+    e.preventDefault();
+    try {
+      const l = await api('discord?texte=' + encodeURIComponent(champ.value));
+      res.replaceChildren(...(l.length ? l.map(m => h('div', { class: 'mission' }, h('span', {}, portrait(m), h('span', { class: 'doux petit' }, ' ' + m.pseudo)), m.admin ? h('span', { class: 'etiquette op' }, 'Déjà admin') : h('button', { onclick: () => lancer('admin-nommer', { titre: `Nommer ${m.nom} admin ?`, texte: `Compte Discord : ${m.pseudo}. Accès à tout le panel (console, bannissements, redémarrage, admins) et aux commandes admin du bot.`, bouton: 'Nommer admin' }, { id: m.id }) }, 'Nommer admin'))) : [h('p', { class: 'doux' }, 'Personne à ce nom sur le Discord.')]));
+    } catch (x) { avis(x.message, true); }
+  };
+  return h('section', { class: 'panneau' }, h('h2', {}, 'Admins du panel'), h('p', { class: 'doux' }, 'Ils ont accès à tout le panel et aux commandes admin du bot. Pour les commandes en jeu, utilise « Rendre op » dans la liste des joueurs.'),
+    h('div', { class: 'lignes' }, liste.map(a => h('div', { class: 'mission' }, h('span', {}, portrait(a), h('span', { class: 'doux petit' }, a.fondateur ? '' : ` nommé par ${a.par}, le ${dateCourte(a.date)}${a.parti ? ', a quitté le Discord' : ''}`)), a.fondateur ? h('span', { class: 'etiquette' }, 'Fondateur') : h('button', { onclick: () => lancer('admin-retirer', { titre: `Retirer ${a.nom} des admins ?`, texte: 'L\'accès admin s\'arrête tout de suite. La consultation du panel reste possible pour un membre du Discord.', bouton: 'Retirer', danger: true }, { id: a.id }) }, 'Retirer')))),
+    h('h3', {}, 'Ajouter un admin'), h('form', { class: 'filtres', onsubmit: chercher }, champ, h('button', {}, 'Chercher')), res);
+}
 // Pré-génération (Chunky) : état, lancement à la main, programme de nuit
 function chunky(d) {
   const nombre = (cle, nom, valeur, aide) => ({ cle, nom, valeur: String(valeur), requis: true, max: 8, motif: '-?[0-9]+', aide });
@@ -199,7 +214,7 @@ const PAGES = {
     ];
   },
   async membres() {
-    const l = await api('membres'), q = (t, x, b, danger = true, champs) => ({ titre: t, texte: x, bouton: b, danger, champs }), raison = [{ cle: 'raison', nom: 'Raison (affichée au joueur)', max: 150 }];
+    const [l, adm] = await Promise.all([api('membres'), moi.admin && api('admins')]), q = (t, x, b, danger = true, champs) => ({ titre: t, texte: x, bouton: b, danger, champs }), raison = [{ cle: 'raison', nom: 'Raison (affichée au joueur)', max: 150 }];
     return [h('div', { class: 'tete' }, h('div', {}, h('h1', {}, 'Membres'), h('p', { class: 'doux' }, `${l.filter(x => x.whitelist).length} sur la liste blanche, ${l.filter(x => x.enLigne).length} en ligne`)), moi.admin && h('button', { class: 'principal', onclick: A.ajouter }, 'Ajouter un joueur')),
       h('section', { class: 'panneau membres' }, h('div', { class: 'defile' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Joueur', 'Statut', 'Équipe', 'Temps de jeu', 'Morts', 'Vu', ...(moi.admin ? [''] : [])].map((x, i) => h('th', { class: (i === 3 || i === 4) && 'nombre' }, x || h('span', { 'aria-label': 'Actions' }))))),
@@ -213,7 +228,8 @@ const PAGES = {
             m.whitelist ? h('button', { onclick: () => lancer('whitelist-retirer', q(`Retirer ${m.nom} ?`, 'Il ne pourra plus rejoindre le serveur, et sera déconnecté s\'il est en jeu.', 'Retirer'), d) }, 'Retirer') : !m.banni && h('button', { onclick: () => lancer('whitelist-ajouter', null, d) }, 'Autoriser'),
             m.op ? h('button', { onclick: () => lancer('deop', q(`Retirer les droits op de ${m.nom} ?`, 'Il ne pourra plus utiliser les commandes admin en jeu.', 'Retirer l\'op'), d) }, 'Retirer l\'op') : m.whitelist && h('button', { onclick: () => lancer('op', q(`Rendre ${m.nom} op ?`, 'Il pourra utiliser toutes les commandes en jeu.', 'Rendre op'), d) }, 'Rendre op'),
             m.enLigne && h('button', { onclick: () => lancer('kick', q(`Expulser ${m.nom} ?`, 'Il pourra revenir aussitôt.', 'Expulser', true, raison), d) }, 'Expulser'),
-            m.banni ? h('button', { onclick: () => lancer('deban', q(`Débannir ${m.nom} ?`, `Raison du bannissement : ${m.banni.raison}`, 'Débannir', false), d) }, 'Débannir') : h('button', { class: 'danger', onclick: () => lancer('ban', q(`Bannir ${m.nom} ?`, 'Il sera déconnecté et ne pourra plus revenir.', 'Bannir', true, raison), d) }, 'Bannir')))); })))))];
+            m.banni ? h('button', { onclick: () => lancer('deban', q(`Débannir ${m.nom} ?`, `Raison du bannissement : ${m.banni.raison}`, 'Débannir', false), d) }, 'Débannir') : h('button', { class: 'danger', onclick: () => lancer('ban', q(`Bannir ${m.nom} ?`, 'Il sera déconnecté et ne pourra plus revenir.', 'Bannir', true, raison), d) }, 'Bannir')))); }))))),
+      adm && admins(adm)];
   },
   async moi() {
     moi = await api('moi');

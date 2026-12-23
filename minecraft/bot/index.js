@@ -7,6 +7,7 @@ import { Historique } from './historique.js';
 import { demarrerPanel } from './panel.js';
 import { Monde } from './joueurs.js';
 import { phraseSuivante } from './statuts.js';
+import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
 
@@ -127,8 +128,13 @@ const PHRASES_MORT = [
 const PHRASES_JOUEUR = ['{n} s\'est fait éliminer par {k}. Ambiance. ⚔️', '{k} a envoyé {n} faire un tour au respawn.', '{n} a perdu un duel contre {k}. GG {k}.'];
 const PHRASES_AUTRE = ['{n} est mort. Personne ne sait vraiment comment. 🤷', 'RIP {n}. On t\'aimait bien.', '{n} a été rappelé au spawn. ⚰️'];
 const PALIERS = { 1: 'Première mort pour {n}, bienvenue au club. 🎉', 10: '10 morts pour {n} ! Le respawn le connaît par cœur.', 25: '25 morts pour {n}. On commence à se poser des questions.', 50: '50 morts pour {n} ! Médaille d\'or du respawn. 🥇', 100: '100 morts pour {n}. Légendaire. 👑' };
-const PHRASES_ARRIVEE = ['{n} débarque ! Cachez les diamants. 💎', '{n} est de retour. Les creepers tremblent. 💥', 'Un {n} sauvage apparaît ! 🌿', '{n} s\'est connecté. Qui a commandé des pizzas ? 🍕', '{n} est là. Tout le monde fait semblant de travailler. 👀', '{n} entre dans l\'arène. 🎺', '{n} a enfin quitté son lit. ☕'];
-const PHRASES_DEPART = ['{n} est parti. Sûrement manger. 🍝', '{n} a quitté le navire. 🚢', '{n} s\'est déconnecté. Ses coffres sont sans surveillance… 👀', '{n} est allé toucher de l\'herbe. La vraie. 🌱', 'Bye {n} ! Le serveur est d\'un coup plus calme.', '{n} a ragequit. Ou pas. On ne saura jamais. 🤐', '{n} est parti en laissant le four allumé. 🔥'];
+// Arrivées et départs : « + Pseudo » en vert, « − Pseudo » en rouge (émojis de l'application, créés au premier démarrage)
+const SIGNES = { arrivee: '**+**', depart: '**−**' };
+const direPresence = (signe, nom) => salonDiscord?.send({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }).catch(() => {});
+async function chargerSignes(application) {
+  const la = await application.emojis.fetch();
+  for (const nom of Object.keys(SIGNES)) SIGNES[nom] = String(la.find(e => e.name === nom) ?? await application.emojis.create({ name: nom, attachment: `${import.meta.dirname}/public/${nom}.png` }));
+}
 let enLignePrecedent = null;
 // Un salon par sujet : discussion (chat, arrivées, morts), annonce, succes, commandes
 const salons = {};
@@ -178,8 +184,8 @@ async function tourSuivi() {
     const noms = vraisNoms(liste);
     // Rien au premier tour, pour ne pas tout annoncer au démarrage du bot
     if (enLignePrecedent) {
-      for (const n of noms.filter(x => !enLignePrecedent.has(x))) direSurDiscord(`➡️ **${auHasard(PHRASES_ARRIVEE).replaceAll('{n}', n)}**`, 0x57f287);
-      for (const n of [...enLignePrecedent].filter(x => !noms.includes(x))) direSurDiscord(`⬅️ ${auHasard(PHRASES_DEPART).replaceAll('{n}', n)}`, 0x99aab5);
+      for (const n of noms.filter(x => !enLignePrecedent.has(x))) direPresence('arrivee', n);
+      for (const n of [...enLignePrecedent].filter(x => !noms.includes(x))) direPresence('depart', n);
     }
     enLignePrecedent = new Set(noms);
     for (const nom of noms) {
@@ -362,7 +368,11 @@ async function majAide(salon) {
 const ADMIN = PermissionFlagsBits.ManageGuild;
 // Comptes Discord admins du bot même sans « Gérer le serveur ». Discord cache une commande à qui n'a pas le droit par défaut :
 // les commandes admin sont donc visibles de tous, et c'est executer() qui refuse.
-const ADMINS = (process.env.DISCORD_ADMINS ?? '').split(',').map(x => x.trim()).filter(Boolean);
+const enMembre = m => ({ id: m.id, nom: m.displayName, pseudo: m.user.username, bot: m.user.bot, avatar: m.user.displayAvatarURL({ extension: 'png', size: 64 }) });
+const admins = new Admins({ fondateurs: (process.env.DISCORD_ADMINS ?? '').split(',').map(x => x.trim()).filter(Boolean), discord: {
+  profil: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { return enMembre(await salonDiscord.guild.members.fetch(id)); } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // false = pas membre
+  chercher: async query => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); return [...(await salonDiscord.guild.members.search({ query, limit: 10, cache: false })).values()].map(enMembre).filter(m => !m.bot); } } });
+const ADMINS = admins.liste; // mis à jour sur place quand on nomme ou retire quelqu'un depuis le panel
 const commandes = [
   new SlashCommandBuilder().setName('statut').setDescription('État du serveur Minecraft'),
   new SlashCommandBuilder().setName('joueurs').setDescription('Joueurs connectés'),
@@ -680,6 +690,11 @@ async function agir(commandName, options, admin) {
     await rcon(`tellraw @a ${JSON.stringify(['', { text: '[Admin] ', color: 'gold' }, { text: admin.nom, color: 'yellow' }, { text: `: ${options.texte}`, color: 'white' }])}`);
     return 'Message envoyé en jeu et sur Discord.';
   }
+  if (commandName === 'admins-action') {
+    const t = await admins.agir(options.quoi, options.id, admin.nom);
+    await historique.noter(admin.nom, 'Panel', t); direSurDiscord(`🔑 ${t}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456, 'commandes');
+    return t;
+  }
   if (commandName === 'chunky-action') {
     const t = await chunky.agir(options.quoi, options, admin.nom);
     await historique.noter(admin.nom, 'Panel', t); direSurDiscord(`🗺️ ${t}\n-# Par ${admin.nom}, depuis le panel`, 0x5865f2, 'commandes');
@@ -704,6 +719,7 @@ const lireVersions = async () => Object.fromEntries((await fs.readFile('/etat/ve
 // ---------- Démarrage ----------
 const historique = new Historique(), monde = new Monde(), chunky = new Chunky({ rcon });
 await chunky.charger();
+await admins.charger();
 setInterval(async () => {
   if (!enLignePrecedent) return; // joueurs pas encore connus : on attend
   try { const t = await chunky.tour(enLignePrecedent.size); if (t) { await historique.noter('Chunky', 'Programme', t); direSurDiscord(`🗺️ ${t}`, 0x5865f2, 'commandes'); } } catch (e) { console.log('Chunky :', e.message); }
@@ -731,7 +747,7 @@ await quetesDuMonde();
 setInterval(quetesDuMonde, 600000); // filet de sécurité si une ligne du journal a été manquée
 setInterval(() => historique.suivre(), 3000);
 // Une panne du panel ne doit pas arrêter le bot. L'identifiant de l'application est la première partie du jeton du bot.
-await demarrerPanel({ admins: ADMINS, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky,
+await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky,
   estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
   prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
   .catch(e => console.log('Panel non démarré :', e.message));
@@ -750,6 +766,7 @@ if (!DISCORD_TOKEN) {
   client.once(Events.ClientReady, async c => {
     console.log(`Connecté en tant que ${c.user.tag}`);
     const salon = await c.channels.fetch(DISCORD_SALON);
+    await chargerSignes(c.application).catch(e => console.log('Signes :', e.message));
     salonDiscord = salons.discussion = salon;
     for (const [k, id] of Object.entries({ annonce: DISCORD_SALON_ANNONCE, succes: DISCORD_SALON_SUCCES, commandes: DISCORD_SALON_COMMANDES }))
       if (id) salons[k] = await c.channels.fetch(id).catch(e => { console.log(`Salon ${k} :`, e.message); return undefined; });

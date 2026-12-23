@@ -93,9 +93,9 @@ compléter à chaque nouvelle commande), annonces drôles d'arrivée, de départ
 ---
 
 ### Panel web : https://palma.gldigital.be (depuis le 2026-12-23)
-Connexion par compte Discord, deux rôles recalculés à chaque requête : **admin** (`DISCORD_ADMINS` : Lusty et Nehtars, tout) et **joueur** (membre du serveur Discord, lecture seule).
+Connexion par compte Discord, deux rôles recalculés à chaque requête : **admin** (`DISCORD_ADMINS` : Lusty et Nehtars, impossibles à retirer ; les autres se nomment dans le panel, page Membres, gardés dans `bot-etat/admins.json` ; tout, y compris les commandes admin du bot) et **joueur** (membre du serveur Discord, lecture seule).
 Un joueur voit l'état du serveur, son profil, les quêtes, les classements et les fiches des autres, mais jamais : actions, console, chat, historique des admins, sauvegardes en détail, ni la vie, position et inventaire des autres.
-Il lie son compte Minecraft en écrivant `!lier CODE` dans le chat du jeu (code donné par « Mon profil », 10 min, un seul usage). Tourne **dans `mc-bot`** (port 8090, jamais ouvert au public),
+Il lie son compte Minecraft en écrivant `!lier CODE` dans le chat du jeu, sans que les autres le voient (code donné par « Mon profil », 10 min, un seul usage). Tourne **dans `mc-bot`** (port 8090, jamais ouvert au public),
 derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_default`.
 - Fichiers : `bot/panel.js` (serveur, droits, actions), `bot/historique.js` (lecture des journaux), `bot/public/` (pages). Conception : `docs/superpowers/specs/2026-12-23-panel-minecraft-design.md`.
 - Les actions passent par `executer()` du bot : mêmes commandes que Discord, notées dans l'historique avec leur auteur.

@@ -131,6 +131,13 @@
       console.info('[Admin] ' + j.username + ' /' + t)
     } catch (e) { if (!commandeEnErreur) { commandeEnErreur = true; console.error('Palma, réglages : commandes non notées. ' + e) } }
   })
+  // « !lier CODE » (compte Discord du panel) : lu par le bot dans le journal, jamais affiché dans le chat
+  PlayerEvents.chat(event => {
+    var t = String(event.message).trim()
+    if (!/^!lier\b/i.test(t)) return
+    console.info('[Lier] ' + event.player.username + ' ' + t.replace(/\D/g, '').substring(0, 6))
+    event.cancel()
+  })
   PlayerEvents.loggedIn(event => { delete vus[String(event.player.getUuid())] })
   PlayerEvents.loggedOut(event => { delete vus[String(event.player.getUuid())] })
 })()
