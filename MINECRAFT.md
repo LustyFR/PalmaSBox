@@ -110,9 +110,9 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Homes | **2 max** par joueur (`home.max` dans `config/ftbessentials.snbt` ; pas de FTB Ranks dans ce pack) |
 | Chunks d'équipe | `party_limit_mode: "sum"` : 500 protégés et 25 chargés **par membre**, additionnés (`config/ftbchunks-world.snbt`) |
 | Chunks hors ligne | `force_load_mode: "always"` : ils restent actifs quand tout le monde est déconnecté, sans limite de jours. En 1.21.1 le serveur ne se met pas en pause à vide |
-| Tableau d'équipe et Tab | `minecraft/kubejs-reglages/palma_reglages.js`, copié dans `data/kubejs/server_scripts/` (remis par `maj-palma.sh`). Tableau à droite : vie des membres et alliés connectés de son équipe FTB. Tab groupé par équipe, une couleur par équipe (`/palma couleur equipe` reste prioritaire, sauf « orange », la couleur par défaut du pack). `/tableau` en jeu le masque. Pas de vie au-dessus des mobs : le pack la montre déjà (Jade). Équipes de scores `pr_*` = copies des `palma_*` du pack |
+| Liste des joueurs (Tab) | `minecraft/kubejs-reglages/palma_reglages.js`, copié dans `data/kubejs/server_scripts/` (remis par `maj-palma.sh`). Joueurs groupés par équipe FTB, une couleur par équipe (`/palma couleur equipe` reste prioritaire, sauf « orange », la couleur par défaut du pack), adresse et lien Discord en bas. Équipes de scores `pr_*` = copies des `palma_*` du pack. **Pas de tableau à droite de l'écran ni de vie au-dessus des mobs** : refusés par Lusty (2026-12-23) |
 | Morts au-dessus des joueurs | `scoreboard objectives setdisplay below_name morts` (enregistré dans le monde) |
-| Position sur la carte | équipe et alliés seulement. Tout le monde : `location_mode_override: true` dans `ftbchunks-world.snbt` |
+| Position sur la carte | équipe et alliés seulement. L'alliance doit être faite **dans les deux sens** : chaque équipe décide qui voit ses joueurs. Tout le monde : `location_mode_override: true` dans `ftbchunks-world.snbt` |
 | Scripts KubeJS | **jamais de `/kubejs reload server-scripts` avec des joueurs** : les commandes `/palma` gardent l'ancienne copie des données et peuvent écraser les Palmes. Redémarrer à la place |
 | Faim au spawn | sur l'île (rayon 52 autour de 0, 0, dès y = 226), la barre est remplie toutes les 2 s : `palma_reglages:nourrir` du même datapack. Si le pack déplace l'île (`BASE`, `D.ile` dans `palma_ile.js`), changer les coordonnées |
 | PNJ en zone protégée | utilisables par tous : `interaction` (Nehtars et Marius de l'île), villageois, marchands, citoyens MineColonies, montures, waystones. Datapack `minecraft/datapack-reglages/`, copié dans `data/world/datapacks/palma-reglages/` (survit aux mises à jour du pack) |
@@ -138,6 +138,8 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 8. Au démarrage, des erreurs de recettes et de classes client (Productive Bees, Tinkers…) sont normales.
 9. **RCON mélange les réponses** de commandes simultanées. Le bot les envoie une par une (`enFile`) ; à la main avec `rcon-cli`, ça peut encore arriver : relancer la commande, et ne lire que les lignes au format attendu.
 10. Fichiers copiés depuis Windows : retirer les CRLF sur le VPS (`sed -i 's/\r$//' fichier`).
+11. **Les réponses du serveur mettent l'équipe devant le nom** (« [Équipe] LustyFR has 2 ») : ne jamais chercher un pseudo en début de ligne.
+    C'est ce qui empêchait d'annoncer les morts des joueurs en équipe (corrigé le 2026-12-23).
 
 ---
 

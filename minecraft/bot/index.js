@@ -63,8 +63,10 @@ class RconPersistant {
     this.prete = new Promise((resolve, reject) => {
       const s = net.connect(+RCON_PORT, RCON_HOST);
       this.s = s; this.buf = Buffer.alloc(0);
-      const casse = e => { for (const [, a] of this.attente) a.reject(e); this.attente.clear(); this.prete = null; this.s = null; s.destroy(); reject(e); };
+      const casse = e => { clearTimeout(limite); if (this.s !== s) return; for (const [, a] of this.attente) a.reject(e); this.attente.clear(); this.prete = null; this.s = null; s.destroy(); reject(e); };
       s.on('error', casse); s.on('close', () => casse(new Error('RCON fermé')));
+      // Sans limite, une connexion lancée pendant un redémarrage peut rester bloquée près d'une minute
+      const limite = setTimeout(() => casse(new Error('RCON : connexion impossible')), 5000);
       s.on('connect', () => s.write(this.paquet(1, 3, RCON_PASSWORD)));
       s.on('data', d => {
         this.buf = Buffer.concat([this.buf, d]);
@@ -73,7 +75,7 @@ class RconPersistant {
           if (this.buf.length < len + 4) break;
           const id = this.buf.readInt32LE(4), corps = this.buf.toString('utf8', 12, len + 2);
           this.buf = this.buf.subarray(len + 4);
-          if (id === 1) resolve();
+          if (id === 1) { clearTimeout(limite); resolve(); }
           else if (id === -1) casse(new Error('RCON : mot de passe refusé'));
           else { const a = this.attente.get(id); if (a) { this.attente.delete(id); a.resolve(corps.replace(/§./g, '').trim()); } }
         }
@@ -175,12 +177,18 @@ async function tourSuivi() {
     enLignePrecedent = new Set(noms);
     for (const nom of noms) {
       // Objectif « morts » : compteur invisible en jeu. Un nouveau joueur sans mort n'a pas encore de score.
-      const m = (await suivi.envoyer(`scoreboard players get ${nom} morts`)).match(new RegExp(`^${nom} has (\\d+) `, 'm'));
+      // L'équipe peut être devant le nom : « [Équipe] Nom has 2 [☠ Morts] ».
+      const rep = await suivi.envoyer(`scoreboard players get ${nom} morts`);
+      const m = rep.match(new RegExp(`(?:^|\\s|\\])${nom} has (\\d+) `, 'm'));
+      if (!m && !rep.includes(`for ${nom}; none is set`)) continue; // réponse illisible : on réessaie au tour suivant
       const morts = m ? +m[1] : 0, avant = mortsConnues.get(nom);
       mortsConnues.set(nom, morts);
-      if (avant != null && morts === avant + 1) annoncerMort(nom, morts).catch(() => {});
+      if (avant != null && morts > avant) annoncerMort(nom, morts).catch(() => {});
     }
-  } catch { enLignePrecedent = null; } finally { suiviEnCours = false; }
+  } catch (e) {
+    // Serveur éteint : tout le monde est déconnecté, les prochains arrivés seront annoncés. Simple lenteur : on garde la liste.
+    if (enLignePrecedent && /ECONNREFUSED|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|connexion impossible/.test(`${e.code} ${e.message}`)) enLignePrecedent = new Set();
+  } finally { suiviEnCours = false; }
 }
 
 // ---------- Actions exécutées par le VPS (sauvegarde, redémarrage) ----------
