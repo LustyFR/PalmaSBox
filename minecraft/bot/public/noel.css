@@ -1,0 +1,25 @@
+/* Fêtes : actif seulement quand noel.js le décide (Noël : 1er au 27 décembre ; Nouvel An : 30 décembre au 2 janvier) */
+.neige { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+.guirlande { position: absolute; left: 0; right: 0; top: 100%; height: 14px; display: flex; justify-content: space-around; overflow: hidden; pointer-events: none; }
+.porte .guirlande { position: fixed; top: 0; border-top: 2px solid #1d5a35; }
+.guirlande i { width: 7px; height: 10px; flex: none; border-radius: 2px 2px 50% 50%; background: #e5484d; }
+.guirlande i:nth-child(4n+2) { background: var(--or); } .guirlande i:nth-child(4n+3) { background: var(--vert); } .guirlande i:nth-child(4n) { background: var(--lagon); }
+.noel .barre { border-bottom: 2px solid #1d5a35; } .nouvel-an .barre { border-bottom: 2px solid var(--or); } .nouvel-an .guirlande { border-top-color: var(--or); }
+.voeu { text-align: center; color: var(--or); font-weight: 650; }
+.barre + .voeu { padding-top: 1.75rem; }
+@media (max-width: 640px) { .guirlande i:nth-child(n+17) { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .guirlande i { animation: ampoule 2.4s ease-in-out infinite; } .guirlande i:nth-child(even) { animation-delay: -1.2s; }
+  @keyframes ampoule { 50% { opacity: .35; } }
+}
+
+/* Palettes : nuit de neige à Noël, nuit violette et or au Nouvel An */
+.noel { --nuit: #0b1836; --panneau: #132650; --relief: #1d3669; --trait: #31508a; --brume: #b5c8e6; --couchant: #ff6f6f; }
+.nouvel-an { --nuit: #130f2e; --panneau: #1f1847; --relief: #2d2363; --trait: #4a3b8c; --brume: #c3b9e6; --couchant: #ff8aa5; }
+.noel .horizon { background: #16305c; } .nouvel-an .horizon { background: #241b54; }
+.noel .horizon::before { background-image: url(/horizon-noel.jpg); } .nouvel-an .horizon::before { background-image: url(/horizon-an.jpg); }
+.noel .porte { background: #0b1836 url(/horizon-noel.jpg) 50% 70% / cover; } .nouvel-an .porte { background: #130f2e url(/horizon-an.jpg) 50% 70% / cover; }
+.noel .porte main { background: #0b1836eb; } .nouvel-an .porte main { background: #130f2eeb; }
+.noel .principal:not(.danger) { background: #d5323b; border-color: #d5323b; color: #fff; } .noel .principal:not(.danger):hover { background: #bd2831; border-color: #bd2831; }
+/* Neige posée sur les panneaux */
+.noel .panneau, .noel .horizon, .noel .porte main { position: relative; border-top: 5px solid #f1f7ff; }

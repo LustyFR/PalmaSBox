@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { Historique } from './historique.js';
 import { demarrerPanel } from './panel.js';
 import { Monde } from './joueurs.js';
-import { phraseSuivante } from './statuts.js';
+import { fete, phraseSuivante } from './statuts.js';
+import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
@@ -130,7 +131,7 @@ const PHRASES_AUTRE = ['{n} est mort. Personne ne sait vraiment comment. 🤷', 
 const PALIERS = { 1: 'Première mort pour {n}, bienvenue au club. 🎉', 10: '10 morts pour {n} ! Le respawn le connaît par cœur.', 25: '25 morts pour {n}. On commence à se poser des questions.', 50: '50 morts pour {n} ! Médaille d\'or du respawn. 🥇', 100: '100 morts pour {n}. Légendaire. 👑' };
 // Arrivées et départs : « + Pseudo » en vert, « − Pseudo » en rouge (émojis de l'application, créés au premier démarrage)
 const SIGNES = { arrivee: '**+**', depart: '**−**' };
-const direPresence = (signe, nom) => poster('discussion', () => ({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }));
+const direPresence = (signe, nom) => poster('discussion', () => ({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**${fete() ? ` ${fete().signe}` : ''}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }));
 async function chargerSignes(application) {
   const la = await application.emojis.fetch();
   for (const nom of Object.keys(SIGNES)) SIGNES[nom] = String(la.find(e => e.name === nom) ?? await application.emojis.create({ name: nom, attachment: `${import.meta.dirname}/public/${nom}.png` }));
@@ -144,7 +145,7 @@ function poster(ou, contenu) { // contenu : fonction, appelée au moment de l'en
   return (salons[ou] ?? salonDiscord).send(contenu()).catch(e => console.log(`Message (${ou}) :`, e.message));
 }
 function direSurDiscord(phrase, couleur, ou = 'discussion') {
-  poster(ou, () => ({ embeds: [new EmbedBuilder().setColor(couleur).setDescription(phrase)], allowedMentions: { parse: [] } }));
+  poster(ou, () => ({ embeds: [new EmbedBuilder().setColor(couleur === 0xf3c456 ? fete()?.couleur ?? couleur : couleur).setDescription(phrase)], allowedMentions: { parse: [] } }));
 }
 const auHasard = l => l[Math.floor(Math.random() * l.length)];
 const mortsConnues = new Map();
@@ -341,8 +342,9 @@ const INFOS = '/etat/infos.json';
 async function majInfos(client, e) {
   const v = await lireVersions(), demarre = historique.chercher({ types: ['serveur'], texte: 'démarré', nombre: 1 })[0]?.t;
   const pseudos = e.joueurs.map(j => j.replace(/_/g, '\\_')).join(', '), quand = demarre ? ` <t:${Math.floor(demarre / 1000)}:R>` : '';
+  const f = fete();
   const embed = new EmbedBuilder()
-    .setTitle('Palma').setURL(`https://${ADRESSE}`).setColor(e.enLigne ? 0xf3c456 : 0xed4245).setThumbnail(`https://${ADRESSE}/logo.png`)
+    .setTitle(f ? `${f.signe} Palma · ${f.titre} !` : 'Palma').setURL(`https://${ADRESSE}`).setColor(e.enLigne ? f?.couleur ?? 0xf3c456 : 0xed4245).setThumbnail(`https://${ADRESSE}/logo${f ? `-${f.code}` : ''}.png`).setImage(f ? `https://${ADRESSE}/banniere-${f.code}.png` : null)
     .setDescription(e.enLigne ? `🟢 **En ligne**, démarré${quand}` : '🔴 **Fermé pour le moment**')
     .addFields(
       { name: 'Adresse', value: `\`${ADRESSE}\``, inline: true },
@@ -363,8 +365,9 @@ async function majInfos(client, e) {
 // ---------- Guide épinglé (mis à jour à chaque démarrage du bot) ----------
 const AIDE = '/etat/aide.json';
 function embedsAide() {
+  const f = fete();
   return [
-    new EmbedBuilder().setColor(0x57f287).setTitle('📖 Commandes pour tout le monde')
+    new EmbedBuilder().setColor(f?.couleur ?? 0x57f287).setThumbnail(f ? `https://${ADRESSE}/logo-${f.code}.png` : null).setTitle('📖 Commandes pour tout le monde')
       .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
@@ -809,6 +812,13 @@ if (!DISCORD_TOKEN) {
       c.user.setPresence({ status: 'online', activities: [{ name: 'Palma', type: ActivityType.Custom, state: texte }] });
     };
     phrase(); setInterval(phrase, 60000);
+    // Fêtes : salons, profil du bot et guide changent d'eux-mêmes (essai toutes les 10 min)
+    let theme = fete()?.code;
+    const decorer = async () => {
+      await habiller(c, salon.guild.id).catch(e => console.log('Fêtes :', e.message));
+      if (fete()?.code !== theme) { theme = fete()?.code; await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message)); }
+    };
+    decorer(); setInterval(decorer, 600000);
     const boucle = () => majStatut(c).catch(e => console.log('Statut :', e.message));
     await boucle(); setInterval(boucle, 60000);
   });

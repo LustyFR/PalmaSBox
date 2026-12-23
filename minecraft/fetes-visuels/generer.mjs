@@ -1,0 +1,41 @@
+// Fabrique les visuels des fêtes à partir de horizon.jpg et logo.png, avec Chrome sans fenêtre : node fetes-visuels/generer.mjs
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url';
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const pub = path.resolve(import.meta.dirname, '../bot/public'), u = f => pathToFileURL(path.join(pub, f)).href;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fetes-'));
+let graine = 7; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+const COULEURS = ['#ff4d4d', '#ffd257', '#58e07a', '#5fd4ff', '#ff8ad8'];
+const ampoules = (pts, r = 6) => pts.map(([x, y], i) => { const k = COULEURS[i % 5]; return `<circle cx="${x}" cy="${y}" r="${r * 2.6}" fill="${k}" opacity=".6" filter="url(#flou)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${k}"/><circle cx="${x - r / 3}" cy="${y - r / 3}" r="${r / 3}" fill="#fff" opacity=".85"/>`; }).join('');
+const FLOU = '<filter id="flou" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter><filter id="flou2" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="26"/></filter>';
+const arc = (a, b, creux, n) => Array.from({ length: n }, (_, i) => { const t = (i + .5) / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 4 * creux * t * (1 - t)]; });
+const suivre = (p, pas) => { const s = []; let reste = 0; for (let i = 1; i < p.length; i++) { const [x0, y0] = p[i - 1], [x1, y1] = p[i], d = Math.hypot(x1 - x0, y1 - y0); let q = reste; for (; q < d; q += pas) s.push([x0 + (x1 - x0) * q / d, y0 + (y1 - y0) * q / d]); reste = q - d; } return s; };
+const bouquet = (x, y, r, k, k2 = '#fff') => { let s = `<circle cx="${x}" cy="${y}" r="${r * .7}" fill="${k}" opacity=".3" filter="url(#flou2)"/>`; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, q = r * (.78 + rnd() * .22); for (let j = 3; j < 11; j++) { const t = j / 10, z = 2 + t * 4.4; s += `<rect x="${x + Math.cos(a) * q * t - z / 2}" y="${y + Math.sin(a) * q * t + t * t * r * .1 - z / 2}" width="${z}" height="${z}" fill="${j > 8 ? k2 : k}" opacity="${.25 + t * .75}"/>`; } } return s; };
+const FEUILLES = [[[20, 290], [105, 185], [175, 112], [235, 72], [328, 100]], [[30, 300], [110, 238], [235, 214], [325, 255], [378, 298], [410, 398]], [[50, 322], [180, 352], [255, 398], [298, 468]], [[20, 325], [85, 395], [122, 470], [134, 520]]];
+const flocons = (n, l, h) => Array.from({ length: n }, () => { const z = 2 + Math.floor(rnd() * 3) * 2; return `<rect x="${rnd() * l}" y="${rnd() * h}" width="${z}" height="${z}" fill="#fff" opacity="${.35 + rnd() * .55}"/>`; }).join('');
+const neigeSol = () => { // blocs de neige sur l'île et le phare
+  const b = (x, y, l, h = 9) => { let s = ''; for (let i = 0; i < l; i += 14) s += `<rect x="${x + i}" y="${y}" width="${Math.min(14, l - i) + .5}" height="${h + Math.floor(rnd() * 3) * 5}" fill="${rnd() > .35 ? '#f4f9ff' : '#dbe9fa'}"/>`; return s; };
+  return b(818, 580, 274) + b(730, 602, 92) + b(674, 619, 80) + b(587, 652, 92) + b(780, 625, 60) + b(1090, 603, 100) + b(968, 640, 90) + b(890, 645, 60) + b(1095, 634, 95) + b(515, 672, 90, 6) + b(1112, 520, 38) + b(1096, 540, 72, 7) + b(820, 547, 62) + b(782, 568, 42) + b(1046, 545, 34) + b(955, 250, 34, 7) + b(940, 264, 64, 6) + b(924, 281, 100, 5) + b(912, 338, 122, 5);
+};
+const scene = noel => `<div class="s"><img src="${u('horizon.jpg')}"><i style="background:linear-gradient(${noel ? '#16305f,#3a6ea8 60%,#29507f' : '#1c1450,#4b2f8f 60%,#2a2466'});mix-blend-mode:color;opacity:.93"></i><i style="background:linear-gradient(${noel ? '#24406f,#6f97c9 65%,#5a7fae' : '#1d1745,#54459a 65%,#463d86'});mix-blend-mode:multiply"></i>
+<i style="background:radial-gradient(circle at 973px 312px,#ffd98acc,#ffb74d55 60px,transparent 190px);mix-blend-mode:screen"></i>
+<svg viewBox="0 0 1190 700">${FLOU}${noel ? neigeSol() + FEUILLES.map(f => suivre(f, 9).map(([x, y]) => { const z = 9 + Math.floor(rnd() * 3) * 3; return `<rect x="${Math.round(x / 3) * 3 - z / 2}" y="${Math.round(y / 3) * 3 - z / 2}" width="${z + 2}" height="${z}" fill="${rnd() > .3 ? '#f4f9ff' : '#cfe2f8'}"/>`; }).join('')).join('') : bouquet(560, 170, 135, '#ffc94d') + bouquet(765, 110, 90, '#ff6b8b', '#ffd9e2') + bouquet(690, 330, 80, '#5fd4ff') + bouquet(1110, 190, 95, '#c08bff', '#f0e2ff') + bouquet(445, 60, 60, '#6be39a')}
+<path d="M328 100 Q640 330 935 285" fill="none" stroke="#0d1a2c" stroke-width="3"/>${ampoules(arc([328, 100], [935, 285], 69, 17), 7)}
+${FEUILLES.map(f => ampoules(suivre(f.map(([x, y]) => [x + 4, y + 16]), 46), 6)).join('')}
+<path d="M912 352 Q973 385 1034 352 M918 440 Q975 470 1034 440 M912 520 Q973 552 1040 520" fill="none" stroke="#0d1a2c" stroke-width="2"/>${ampoules([...arc([912, 352], [1034, 352], 16, 6), ...arc([918, 440], [1034, 440], 15, 6), ...arc([912, 520], [1040, 520], 16, 6)], 4)}
+${noel ? flocons(150, 1190, 700) : ''}</svg></div>`;
+const CHAPEAU = `<g transform="translate(262 108) rotate(9)"><path d="M-92 0 Q-70 -92 20 -98 Q88 -96 118 -34 Q84 -52 66 -40 Q86 -18 92 0Z" fill="#d42c34"/><path d="M-92 0 Q-70 -92 20 -98 Q-20 -70 -28 0Z" fill="#ef4a4f"/><rect x="-108" y="-14" width="216" height="36" rx="16" fill="#f7fbff"/><rect x="-108" y="6" width="216" height="16" rx="8" fill="#d5e4f5"/><circle cx="122" cy="-28" r="22" fill="#f7fbff"/><path d="M106 -16a22 22 0 0 0 36 -4a26 26 0 0 1 -36 4" fill="#d5e4f5"/></g>`;
+const COTILLON = `<g transform="translate(262 112) rotate(9)"><path d="M-62 0L0 -104L62 0Z" fill="#6a45d8"/><path d="M-43 -32L-20 -70L22 -68L0 0H-24Z" fill="#ffc94d" opacity=".9"/><path d="M28 -57L48 -24L62 0H32L14 -34Z" fill="#ff6b8b"/><rect x="-74" y="-10" width="148" height="24" rx="12" fill="#ffd977"/>${Array.from({ length: 12 }, (_, i) => `<rect x="-3" y="-20" width="6" height="22" fill="${COULEURS[i % 5]}" transform="translate(0 -106) rotate(${i * 30})"/>`).join('')}</g>`;
+const logo = noel => { const C = [256, 302], pts = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283 + .12; return [C[0] + Math.cos(a) * 192, C[1] + Math.sin(a) * 192]; }); return `<img src="${u('logo.png')}" style="position:absolute;left:52px;top:98px;width:408px"><svg viewBox="0 0 512 512" style="position:absolute;inset:0">${FLOU}${ampoules(pts, 7)}${noel ? CHAPEAU : COTILLON}</svg>`; };
+const banniere = noel => `<div style="position:absolute;inset:0;overflow:hidden"><div style="position:absolute;left:0;top:-60px;width:1190px;height:700px">${scene(noel)}</div></div>`;
+const faire = (nom, l, h, corps, vue = [l, h]) => { // vue = taille dessinée, puis réduite
+  const f = path.join(tmp, 'p.html'), png = path.join(pub, nom), z = l / vue[0];
+  fs.writeFileSync(f, `<!DOCTYPE html><meta charset="utf-8"><style>*{margin:0}html,body{background:transparent;overflow:hidden}.v{position:relative;width:${vue[0]}px;height:${vue[1]}px;zoom:${z}}.s,.s>*{position:absolute;inset:0;width:1190px;height:700px;display:block}.s{isolation:isolate}</style><div class="v">${corps}</div>`);
+  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', '--force-device-scale-factor=1', '--default-background-color=00000000', `--user-data-dir=${path.join(tmp, 'c')}`, `--window-size=${Math.max(l, 600)},${Math.max(h, 600)}`, `--screenshot=${png}`, pathToFileURL(f).href], { stdio: 'ignore' });
+  // Chrome refuse les petites fenêtres : on recadre
+  execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -A System.Drawing;$a=[Drawing.Bitmap]::new('${png}');$b=$a.Clone([Drawing.Rectangle]::new(0,0,${l},${h}),$a.PixelFormat);$a.Dispose();${nom.startsWith('horizon') ? `$c=[Drawing.Bitmap]::new($b);$c.Save('${png.replace('.png', '.jpg')}',[Drawing.Imaging.ImageFormat]::Jpeg);$c.Dispose();` : `$b.Save('${png}',[Drawing.Imaging.ImageFormat]::Png);`}$b.Dispose()`]);
+  if (nom.startsWith('horizon')) fs.rmSync(png);
+};
+for (const [s, noel] of [['noel', true], ['an', false]]) {
+  faire(`horizon-${s}.png`, 1190, 700, scene(noel)); faire(`logo-${s}.png`, 512, 512, logo(noel)); faire(`banniere-${s}.png`, 1190, 476, banniere(noel)); faire(`icone-${s}.png`, 64, 64, logo(noel), [512, 512]);
+}
+fs.rmSync(tmp, { recursive: true, force: true });

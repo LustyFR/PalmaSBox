@@ -40,10 +40,10 @@ Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env
 | Serveur | « Minecraft - Palma » (guild 1585134132382535682), invitation `discord.gg/J8RusaXqdd` |
 | Salon | **#bot-minecraft** (id 1585283600994013194), visible par le rôle « 💜 Ami » |
 | Bot | **Palma'Bot#7484**, jeton dans `.env` (`DISCORD_BOT_TOKEN`) |
-| Webhook | « Serveur Palma » (logo `minecraft/palma-logo.jpeg`), URL dans `.env` (`DISCORD_WEBHOOK`) |
+| Expéditeur | **toujours Palma'Bot**, scripts compris (`discord.sh`, avec le jeton du bot). Webhook « Serveur Palma » abandonné le 2026-12-24 (demande de Lusty : une seule identité) ; les `DISCORD_WEBHOOK*` de `.env` ne servent plus |
 | Changer le jeton | `ssh -t vps03 ./minecraft/jeton-bot.sh` (saisie masquée ; Lusty le tape lui-même) |
 
-**Changer de salon** : l'identifiant dans `docker-compose.yml` (`DISCORD_SALON` et `DISCORD_WEBHOOK*` dans `.env`), retirer `bot-etat/aide.json` si c'est « commandes », recréer `bot`.
+**Changer de salon** : l'identifiant dans `docker-compose.yml` (`DISCORD_SALON` dans `.env`, les autres salons aussi dans `discord.sh`), retirer `bot-etat/aide.json` si c'est « commandes », recréer `bot`.
 L'ancien Discord (« LustyFR'Discord ») garde le lien épinglé vers l'ancien monde ; les commandes du bot y ont été retirées.
 
 ---
@@ -69,7 +69,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 
 | Unité | Rôle |
 |---|---|
-| `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
+| `minecraft-discord.service` | `discord-notif.sh` : messages du bot (un seul message d'arrêt puis de retour, modifié et remplacé à chaque fois ; serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
 | `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage, mise à jour du pack) déposées dans `bot-demandes/` |
 | `minecraft-redemarrage.timer` | **05:00** chaque nuit : `planning.sh redemarrage` prévient les joueurs puis **recrée** le conteneur. Jouable environ 2 min 30 après |
 
@@ -109,7 +109,7 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
   - **succès** `1585344324231495701` : succès et quêtes. Bot seulement.
   - Titres des succès en français : `traductions/generer.py` (relancé par `maj-palma.sh`) réunit nos traductions (`succes.txt`), l'officiel et celles des mods dans `bot-etat/succes-fr.json`. `generer.py -v` liste ceux qui manquent, `--jeu DIR` crée les fichiers à mettre dans le modpack des joueurs. En jeu, c'est le client qui traduit : le serveur n'y peut rien.
   - **commandes** `1585344347279327393` : guide épinglé, réponses, actions admin du panel, sauvegardes, étapes de `/maj`. Seul salon où les commandes marchent : ailleurs le bot refuse, et la permission est coupée dans les trois autres.
-  - Bot : `DISCORD_SALON` (discussion) et `DISCORD_SALON_ANNONCE/_SUCCES/_COMMANDES` dans `docker-compose.yml`. Scripts : un webhook par salon dans `.env` (`DISCORD_WEBHOOK`, `DISCORD_WEBHOOK_ANNONCE`, `DISCORD_WEBHOOK_COMMANDES`).
+  - Bot : `DISCORD_SALON` (discussion) et `DISCORD_SALON_ANNONCE/_SUCCES/_COMMANDES` dans `docker-compose.yml`. Scripts : mêmes salons, dans `salon_id` de `discord.sh`.
 - Fiche du serveur dans « annonces » (`DISCORD_SALON_ANNONCE`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.
 - **Formulaires** (`bot/formulaires.js`) : `/whitelist` `/annonce` `/commande` `/maj` `/kick` `/ban` `/deban` `/stats` ouvrent une fenêtre, avec des listes (joueurs connectés, connus, bannis ; 25 choix au plus chez Discord). Plus aucune option à taper. Les droits sont vérifiés à l'ouverture et à l'envoi.
 - Statut du bot : `bot/statuts.js`, 32 phrases, une par minute (nombre de joueurs une fois sur cinq, « Serveur fermé » si le jeu ne répond pas). Sa bio reçoit le lien du panel au démarrage s'il n'y est pas.
@@ -149,6 +149,18 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | MOTD, icône | `MOTD:` dans `docker-compose.yml` ; icône du pack (`data/server-icon.png`) |
 | Équipe FTB | à recréer en jeu par les joueurs : quêtes communes seulement dans la même équipe |
 | Pré-génération | aucune au départ ; à lancer ou à programmer dans le panel, page Monde (`bot/chunky.js`, réglages dans `bot-etat/chunky.json`). Séance de 180 min au plus, puis pause. Le programme de nuit ne tourne que sans joueur ; heure conseillée 03:00, pour que le redémarrage de 5 h vide la mémoire |
+
+---
+
+### Fêtes de fin d'année (depuis le 2026-12-23)
+Tout se met et s'enlève seul, chaque année : **Noël du 1er au 27 décembre**, rien les 28 et 29, **Nouvel An du 30 décembre au 2 janvier**.
+Dates à changer ensemble : `kubejs-reglages/palma_noel.js`, `bot/statuts.js` (`fete`), `bot/public/noel.js`, `planning.sh` (`icone`).
+- **Jeu** (`palma_noel.js`) : neige en particules 24 h/24 (Overworld, Twilight Forest, Aether ; pas sous un toit, rien ne se pose, la météo ne change pas) ou feux d'artifice (plus souvent la nuit) ; titre, message et air de clochettes à la connexion ; MOTD ; décompte le 31 à 23 h 59 min 50 et bouquet jusqu'à 0 h 05. Tab : `palma_reglages.js` lit `palma_fete` dans `persistentData`.
+- **Icône du serveur** : `planning.sh`, au redémarrage de 5 h. Celle du pack est gardée dans `icone-du-pack.png`.
+- **Discord** (`bot/fetes.js`) : noms des salons de la catégorie AMIS, avatar et bannière du bot sur ce serveur (son vrai avatar ne change pas), fiche, guide, statuts. Noms d'origine dans `bot-etat/fetes.json`.
+- **Panel** : `noel.js` et `noel.css`. Aperçu : `https://palma.gldigital.be/?fete=an` ou `?fete=noel`.
+- **Visuels** : `node minecraft/fetes-visuels/generer.mjs` (Chrome sur Windows).
+- KubeJS : `global` ne peut pas être modifié dans un script serveur, et `niveau.dimension` est une propriété, pas une fonction.
 
 ---
 
