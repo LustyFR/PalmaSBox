@@ -1,0 +1,12 @@
+# Telechargement de la sauvegarde finale FTB Evolution 2 (temporaire)
+services:
+  telechargement:
+    image: caddy:2-alpine
+    container_name: mc-telechargement
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    mem_limit: 256m
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/data
+      - /home/debian/archive-ftb-evolution-2/public:/fichiers:ro

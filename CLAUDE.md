@@ -1,4 +1,4 @@
-> **Minecraft** : ce dossier contient aussi le serveur Minecraft perso de Lusty (FTB Evolution 2,
+> **Minecraft** : ce dossier contient aussi le serveur Minecraft perso de Lusty (pack Palma,
 > `mc.gldigital.be`, VPS03). Dès qu'on parle de Minecraft, lire **[MINECRAFT.md](MINECRAFT.md)** d'abord
 > (accès, ce qui tourne, pièges, procédures). Sources dans `minecraft/`. Le mettre à jour après chaque changement.
 

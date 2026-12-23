@@ -1,8 +1,44 @@
-# Serveur Minecraft perso : FTB Evolution 2
+# Serveur Minecraft perso : Palma
 
 > Projet **perso** (pas GL Digital, pas de règle d'hébergement GL Digital).
 > Sources du serveur : dossier [`minecraft/`](minecraft/) (copie de `~/minecraft/` sur le VPS).
-> Mis à jour : 18 décembre 2026.
+> Mis à jour : 23 décembre 2026.
+
+## 0. État actuel : serveur PALMA (depuis le 2026-12-23)
+
+Pack maison **Palma 0.11.3** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 321 mods.
+Il remplace FTB Evolution 2. **Les sections 1 à 6 décrivent encore l'ancien serveur** : en cas de différence, cette section l'emporte.
+
+| Quoi | Valeur |
+|---|---|
+| Adresse | `mc.gldigital.be` (25565/tcp) ; chat vocal 24454/udp (Simple Voice Chat) |
+| Joueurs | whitelist LustyFR, GeoNight__, Nehtars ; op : LustyFR ; 10 places |
+| Pack | zips client et serveur dans `~/nouveau-pack/zip/` ; mods, config et kubejs copiés à la main dans `~/minecraft/data/` |
+| Image | `TYPE: NEOFORGE`, `MEMORY: 8G` (le pack conseille 10 à 12 Go à partir de 4 joueurs : le VPS n'a que 12 Go) |
+| Sauvegardes | mc-backup toutes les 12 h, 4 max, 2 jours max. Le mod **SimpleBackups** du pack est coupé (`enabled = false` dans `config/simplebackups-common.toml`) : ne pas le réactiver |
+| Redémarrage | 05:00 (`minecraft-redemarrage.timer`), environ 2 min 30 avant de pouvoir se connecter |
+| Logo | `minecraft/palma-logo.jpeg` ; l'icône 64×64 du pack est déjà ce logo |
+| Discord | « Minecraft - Palma » (guild 1585134132382535682, propriétaire Nehtars), salon **#bot-minecraft** (id 1585283600994013194, visible par le rôle « 💜 Ami »). Bot Palma'Bot#7484, webhook « Serveur Palma ». Branché le 2026-12-23 ; commandes retirées de l'ancien Discord |
+
+- **Mettre à jour le pack** : sauvegarder, arrêter `mc`, remplacer `mods`, `config` et `kubejs` dans `data/`, garder `world`,
+  **recouper SimpleBackups**, relancer. Les joueurs doivent avoir la même version. `mise-a-jour-pack.sh` et `verif-pack` sont propres
+  à FTB Evolution 2 : ne plus les utiliser.
+- **Différences 1.21.1** (bot déjà adapté) : gamerules en camelCase, `time query daytime`, stats dans `world/stats/`.
+  `BROADCAST_RCON_TO_OPS=false` évite que les commandes du bot s'affichent chez les ops.
+- **Réglages de jeu** (mobs, feu, pluie, nuit) : ceux du pack, les anciens de la section 4 n'ont pas été repris.
+- **Bot allégé le 2026-12-23 (demande de Lusty : « tout est déjà dans le modpack »)** : plus de `/pseudo`, `!pseudo`, cœurs, morts, flèches ni
+  vision nocturne en jeu. Le pack gère couleurs, équipes, joueurs et météo avec `/palma` (équipes vanilla `palma_*`, ne pas y toucher).
+  Restent sur Discord : chat dans les deux sens, statut, guide, arrivées, départs, morts (objectif invisible `morts`) et les commandes.
+- **Commandes testées sur ce serveur** : toutes sauf `/redemarrer` et `/ban`. `/chunky` marche (Chunky est dans le pack) ; aucune pré-génération lancée.
+- **Commandes admin du bot** : « Gérer le serveur » (Nehtars, propriétaire) ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR,
+  ajouté le 2026-12-23). Elles sont visibles de tous mais refusées aux autres.
+- **Changer de salon** : `DISCORD_SALON` et `DISCORD_WEBHOOK` dans `.env`, retirer `bot-etat/statut.json` et `aide.json`, puis recréer `bot`.
+- **Archives FTB Evolution 2** dans `~/archive-ftb-evolution-2/` : `complet-20261223.tar.gz` (privée, contient le mot de passe RCON) et
+  `public/Palma-FTB-Evolution-2-20261223.zip` (monde seul). Zip téléchargeable par le lien épinglé dans l'ancien salon :
+  conteneur `mc-telechargement` (Caddy, 80 et 443), dossier `~/telechargement/`, chemin aléatoire dans `.chemin`.
+  Pour l'arrêter : `docker compose down` dans ce dossier, puis refermer 80 et 443.
+
+---
 
 **Aucun secret dans ce fichier ni dans `minecraft/`.** Les secrets vivent uniquement dans
 `~/minecraft/.env` sur le VPS (chmod 600) : mot de passe RCON, URL du webhook, jeton du bot.
@@ -56,7 +92,7 @@ Le rôle « Minecraft » est le rôle géré du bot : on ne peut pas le donner a
 |---|---|
 | `mc` | `itzg/minecraft-server:java25`, pack FTB **135** version **100686** (= v1.13.1), MC 26.1.2, NeoForge, 438 mods, `MEMORY: 8G`, RCON activé |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
-| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **6 h**, on garde **toujours les 2 dernières, jamais plus** (`PRUNE_BACKUPS_COUNT=2`, `PRUNE_BACKUPS_DAYS=365` = pas de limite d'âge ; `EXCLUDES` retire `ftbbackups3`), ~4 Go chacune, dans `~/minecraft/sauvegardes/` |
+| `mc-sauvegardes` | `itzg/mc-backup` : sauvegarde toutes les **12 h** (2 par jour), gardées **2 jours max** (`PRUNE_BACKUPS_COUNT=4`, `PRUNE_BACKUPS_DAYS=2`, depuis le 2026-12-23 ; `EXCLUDES` retire `ftbbackups3`), ~4 Go chacune, dans `~/minecraft/sauvegardes/` |
 
 RAM : 8 Go pour Minecraft + 2 Go de swap. Il reste en général 1,5 à 2 Go libres : ne pas monter `MEMORY` au-delà de 8G.
 
