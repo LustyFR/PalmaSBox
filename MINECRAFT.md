@@ -78,7 +78,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 ## 3. Bot Discord
 
 - **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky`
-- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances` `/meteo changer`
+- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
 
 Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR). Discord ne sait pas montrer
 une commande à une seule personne : elles sont visibles de tous, et le bot les refuse aux autres.
@@ -101,7 +101,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Difficulté | normal ; vol autorisé ; protection du spawn 0 |
 | Joueurs max | 10 · distance de vue 8 · simulation 6 (valeurs du pack ; avant : 5, 10 et 8) |
 | Nuit passée à | 50 % des joueurs au lit (`playersSleepingPercentage`) |
-| Pluie / orages | **désactivés** (`doWeatherCycle` false). `/meteo changer` peut encore en forcer une |
+| Pluie / orages | **désactivés** (`doWeatherCycle` false). `/meteo changer` retiré du bot le 2026-12-23 (demande de Lusty) |
 | Grief des mobs | **désactivé** (`mobGriefing` false : creepers ne cassent rien ; laine ne repousse pas, villageois ne récoltent pas) |
 | Feu | ne se propage pas et ne s'éteint pas tout seul (`doFireTick` false) |
 | Phantoms | désactivés (`doInsomnia` false) |

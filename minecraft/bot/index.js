@@ -300,7 +300,7 @@ function embedsAide() {
       .setDescription('`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
-        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console\n`/meteo changer` · changer la météo' },
+        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
         { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · liste, ajouter, retirer\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' }),
   ];
 }
@@ -347,9 +347,7 @@ const commandes = [
   new SlashCommandBuilder().setName('sauvegardes').setDescription('Liste des sauvegardes disponibles'),
   new SlashCommandBuilder().setName('journal').setDescription('Dernières erreurs du serveur depuis son démarrage'),
   new SlashCommandBuilder().setName('performances').setDescription('TPS de chaque monde'),
-  new SlashCommandBuilder().setName('meteo').setDescription('Météo et heure en jeu (les admins peuvent changer la météo)')
-    .addStringOption(o => o.setName('changer').setDescription('Changer la météo (admins)')
-      .addChoices({ name: '☀️ Soleil', value: 'clear' }, { name: '🌧️ Pluie', value: 'rain' }, { name: '⛈️ Orage', value: 'thunder' })),
+  new SlashCommandBuilder().setName('meteo').setDescription('Météo et heure en jeu'),
   new SlashCommandBuilder().setName('chunky').setDescription('Avancement de la pré-génération de la carte'),
   new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs')
     .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft (vide = classement)')),
@@ -478,16 +476,8 @@ async function executer(i) {
     }
 
     case 'meteo': {
-      const changer = i.options.getString('changer');
-      if (changer && !admin) return i.reply({ content: 'Seuls les administrateurs du Discord peuvent changer la météo.', flags: MessageFlags.Ephemeral });
       await i.deferReply();
       try {
-        if (changer) {
-          await rcon(`weather ${changer}`);
-          const qui = i.member?.displayName ?? i.user.username;
-          const txt = { clear: 'fait revenir le soleil ☀️', rain: 'fait tomber la pluie 🌧️', thunder: 'déclenché un orage ⛈️' }[changer];
-          await rcon(`tellraw @a ${JSON.stringify({ text: `[Discord] ${qui} a ${txt}`, color: 'aqua' })}`);
-        }
         const teste = async c => (await rcon(`execute if predicate {condition:"minecraft:weather_check",${c}:true}`)).includes('Test passed');
         const orage = await teste('thundering'), pluie = await teste('raining');
         const t = +((await rcon('time query daytime')).match(/The time is (\d+)/) ?? [])[1];
