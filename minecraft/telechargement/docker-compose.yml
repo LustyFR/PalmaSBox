@@ -6,7 +6,12 @@ services:
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     mem_limit: 256m
+    networks: [default, minecraft]   # minecraft : pour joindre le panel (mc-bot:8090)
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy:/data
       - /home/debian/archive-ftb-evolution-2/public:/fichiers:ro
+networks:
+  minecraft:
+    name: minecraft_default
+    external: true

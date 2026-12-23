@@ -26,12 +26,12 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 | Minecraft | Discord | Rôle |
 |---|---|---|
 | LustyFR | lustyfr (285470532785274880) | propriétaire du serveur Minecraft, admin du bot. **Plus op depuis le 2026-12-23** (à sa demande) |
-| Nehtars | nehtars (186565250827419648) | joueur, propriétaire du nouveau Discord |
+| Nehtars | nehtars (186565250827419648) | **admin (op) depuis le 2026-12-23**, propriétaire du nouveau Discord |
 | GeoNight__ | geonight. (217255439111290880) | joueur (pas sur le nouveau Discord au 2026-12-23) |
 | Aneyrah | | joueur |
 
 Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist ajouter`.
-Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env` (vide : personne n'est op ; `/commande` sur Discord garde tous les droits).
+Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env` (Nehtars ; `/commande` sur Discord garde tous les droits).
 
 ### Discord
 
@@ -50,7 +50,7 @@ L'ancien Discord (« LustyFR'Discord ») garde le lien épinglé vers l'ancien m
 
 ## 2. Ce qui tourne
 
-Pack maison **Palma 0.11.3** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 321 mods.
+Pack maison **Palma 0.12.0** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 321 mods.
 Zips client et serveur dans `~/nouveau-pack/zip/`.
 
 ### Conteneurs Docker (`~/minecraft/docker-compose.yml`)
@@ -60,7 +60,7 @@ Zips client et serveur dans `~/nouveau-pack/zip/`.
 | `mc` | `itzg/minecraft-server:java21`, `TYPE: NEOFORGE`, `MEMORY: 8G`, RCON. Mods, config et kubejs copiés à la main dans `data/` |
 | `mc-bot` | Bot Discord maison (`minecraft/bot/`, Node 22 + discord.js), parle au serveur par RCON, limité à 256 Mo |
 | `mc-sauvegardes` | `itzg/mc-backup` : toutes les **12 h**, **4 max**, **2 jours max**, dans `~/minecraft/sauvegardes/` |
-| `mc-telechargement` | Caddy, dossier `~/telechargement/` à part : zip de l'ancien monde (section 7) |
+| `mc-telechargement` | Caddy, dossier `~/telechargement/` à part : zip de l'ancien monde (section 7) et HTTPS du panel web (section 3) |
 
 **Mémoire** : 11,4 Go utilisables, 8 Go pour le jeu, environ 2 Go pour Java, le système et le reste. Le pack conseille 10 à 12 Go à partir
 de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas monter `MEMORY`.
@@ -80,7 +80,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 - **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky`
 - **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/maj` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
 
-Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR). Discord ne sait pas montrer
+Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR, Nehtars). Discord ne sait pas montrer
 une commande à une seule personne : elles sont visibles de tous, et le bot les refuse aux autres.
 
 Autres fonctions : chat **dans les deux sens**, statut **épinglé** mis à jour chaque minute, guide **épinglé** (`embedsAide()` dans `bot/index.js`, à
@@ -91,6 +91,26 @@ compléter à chaque nouvelle commande), annonces drôles d'arrivée, de départ
 **Volontairement absents** : arrêt du serveur, restauration de sauvegarde, `/carte` (« c'est null », ne pas la reproposer).
 
 ---
+
+### Panel web : https://mc.gldigital.be (depuis le 2026-12-23)
+Connexion par compte Discord, deux rôles recalculés à chaque requête : **admin** (`DISCORD_ADMINS` : Lusty et Nehtars, tout) et **joueur** (membre du serveur Discord, lecture seule).
+Un joueur voit l'état du serveur, son profil, les quêtes, les classements et les fiches des autres, mais jamais : actions, console, chat, historique des admins, sauvegardes en détail, ni la vie, position et inventaire des autres.
+Il lie son compte Minecraft en écrivant `!lier CODE` dans le chat du jeu (code donné par « Mon profil », 10 min, un seul usage). Tourne **dans `mc-bot`** (port 8090, jamais ouvert au public),
+derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_default`.
+- Fichiers : `bot/panel.js` (serveur, droits, actions), `bot/historique.js` (lecture des journaux), `bot/public/` (pages). Conception : `docs/superpowers/specs/2026-12-23-panel-minecraft-design.md`.
+- Les actions passent par `executer()` du bot : mêmes commandes que Discord, notées dans l'historique avec leur auteur.
+- Données dans `bot-etat/` : `historique.jsonl`, `mesures.jsonl` (5 min, 30 jours), `sessions-panel.json` (7 jours), `comptes.json` (Discord → Minecraft), `versions` (écrit par `maj-palma.sh`).
+- Historique des commandes tapées en jeu par un op : seulement celles que Minecraft écrit dans son journal (`[Nom: résultat]`). Le chat y est visible, pas les adresses IP.
+- `bot/joueurs.js` lit (sans écrire) les fichiers du monde : quêtes FTB (titres français du pack), succès, statistiques, position, inventaire, Palmes, âges et missions (`kubejs_persistent_data.nbt`). Minecraft les enregistre environ toutes les 5 min.
+- **Quêtes finies** : `palma_reglages.js` compare toutes les 2 s et écrit `[Quete] {équipe, quête, joueurs}` dans le journal ; le bot ajoute le titre et l'annonce sur Discord. En jeu, c'est le pack qui l'annonce depuis la 0.12.0 (`palma_ile.js`). Plus de 8 d'un coup = progression recopiée, pas d'annonce. Dans une équipe à plusieurs, tous les membres connectés sont cités.
+- Fiche du serveur dans le salon « annonces » (`DISCORD_SALON_INFOS`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.
+- Statut du bot : `bot/statuts.js`, 32 phrases, une par minute (nombre de joueurs une fois sur cinq, « Serveur fermé » si le jeu ne répond pas). Sa bio reçoit le lien du panel au démarrage s'il n'y est pas.
+- Lien avec Discord : `/panel` donne l'adresse ; les actions faites depuis le panel (whitelist, expulsion, bannissement, annonce, sauvegarde, redémarrage, message) sont publiées dans le salon. Les commandes de console ne vont que dans l'historique.
+- **Selon les mods du pack** : compétences (Puffish Skills), nutrition (Nutritional), palier Apotheosis, maisons (FTB Essentials), waystones, dernières morts (Graveless : le fichier reste même si la tombe a été vidée). Page **Monde** (admins) : zones FTB Chunks et chunks gardés chargés, waystones, colonies MineColonies. Page Commandes : Palmes, boutique, quête communautaire, remise à zéro des quêtes et des compétences (`/palma admin …`), muet (`/mute`).
+- **Commandes tapées en jeu par un op** : `palma_reglages.js` écrit `[Admin] pseudo /commande` dans le journal, visible dans l'historique (admins). Exclus : messages privés, `/home`, `/back`, `/tpa`, etc.
+- Projet CurseForge : `palma` (https://www.curseforge.com/minecraft/modpacks/palma), encore privé le 2026-12-23. Il faut son numéro (`CURSEFORGE_ID` dans `.env`) : la page et la recherche sont bloquées pour un robot, seule l'API par numéro répond depuis le VPS.
+- Secret Discord : `ssh -t vps03 ./minecraft/secret-panel.sh` (Lusty le tape). Redirection à déclarer chez Discord : `https://mc.gldigital.be/connexion/retour`.
+- Retour en arrière : copie d'avant dans `~/avant-panel/`.
 
 ## 4. Réglages du monde
 
@@ -175,7 +195,7 @@ Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sa
 ```bash
 ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'   # ou un lien
 ```
-Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 ; **pas encore de vraie mise à jour**.
+Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. Par lien, `NOTES_MAJ="…"` ajoute un patch note.
 
 **Santé générale**
 ```bash
@@ -193,7 +213,7 @@ Dans `~/archive-ftb-evolution-2/`, seulement sur ce VPS :
 - `public/Palma-FTB-Evolution-2-20261223.zip` : monde seul, à ouvrir avec FTB Evolution 2 v1.13.1.
 
 Lien de téléchargement épinglé dans l'ancien salon : `mc-telechargement` (HTTPS sur `mc.gldigital.be`, chemin aléatoire dans `~/telechargement/.chemin`).
-Pour l'arrêter : `docker compose down` dans `~/telechargement/`, puis refermer 80 et 443 dans ufw.
+Pour retirer ce lien : enlever le bloc `handle_path` de `~/telechargement/Caddyfile`. **Ne pas arrêter ce conteneur** : il sert aussi le panel web (section 3).
 L'ancienne doc complète est dans l'historique git (commit `cb72c4a`).
 
 ---
@@ -202,5 +222,5 @@ L'ancienne doc complète est dans l'historique git (commit `cb72c4a`).
 
 - Sauvegardes : 2 par jour max, gardées 2 jours max.
 - Refusé pour l'instant : durcissement SSH, copie des sauvegardes hors du VPS, verrouillage des coffres, vraie carte web.
-- Pas de mot de passe ni de jeton saisis par Claude : Lusty les tape lui-même (`jeton-bot.sh`).
+- Pas de mot de passe ni de jeton saisis par Claude : Lusty les tape lui-même (`jeton-bot.sh`, `secret-panel.sh`).
 - Messages en français, ton léger et drôle.

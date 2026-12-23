@@ -11,7 +11,7 @@
   var DISCORD = 'discord.gg/J8RusaXqdd'
   var COULEURS = ['aqua', 'green', 'light_purple', 'yellow', 'red', 'blue', 'gold', 'dark_aqua', 'dark_green', 'dark_purple']
   var vus = {} // ce que chaque joueur voit déjà : on n'envoie que ce qui change
-  var enErreur = false
+  var enErreur = false, quetesEnErreur = false
   function envoyer(p, paquet) { p.connection.send(paquet) }
 
   function lire(serveur, cle) { try { return JSON.parse(String(serveur.persistentData.getString(cle)) || '{}') } catch (e) { return {} } }
@@ -70,6 +70,29 @@
     v.liste = cle
   }
 
+  // ---------- quêtes finies ----------
+  // Écrites dans le journal : le bot les lit, ajoute le titre, les annonce en jeu et sur Discord (historique.js).
+  var faites = null
+  function suivreQuetes(serveur) {
+    var livre = Java.loadClass('dev.ftb.mods.ftbquests.quest.ServerQuestFile').INSTANCE
+    if (!livre) return
+    var Objet = Java.loadClass('dev.ftb.mods.ftbquests.quest.QuestObjectBase')
+    var quetes = [], equipes = 0, premier = faites === null
+    livre.forAllQuests(q => { quetes.push(q) })
+    if (premier) faites = {}
+    livre.getAllTeamData().forEach(t => {
+      var id = String(t.getTeamId()), avant = faites[id], apres = {}, neuves = []
+      equipes++
+      for (var i = 0; i < quetes.length; i++) if (t.isCompleted(quetes[i])) { var code = String(Objet.getCodeString(quetes[i])); apres[code] = true; if (avant && !avant[code]) neuves.push(code) }
+      faites[id] = apres
+      if (neuves.length === 0 || neuves.length > 8) return // beaucoup d'un coup = progression recopiée en rejoignant une équipe
+      var noms = []
+      serveur.players.forEach(p => { var o = FTB.api().getManager().getTeamForPlayer(p); if (o.isPresent() && String(o.get().getId()) === id) noms.push(String(p.username)) })
+      neuves.forEach(c => { console.info('[Quete] ' + JSON.stringify({ e: id, q: c, j: noms })) })
+    })
+    if (premier) console.info('Palma, réglages : suivi de ' + quetes.length + ' quêtes, ' + equipes + ' équipes')
+  }
+
   function passer(serveur, joueurs) {
     joueurs.forEach(p => {
       var id = String(p.getUuid())
@@ -94,6 +117,19 @@
       passer(event.server, l)
       if (t % 1200 === 0) menage(event.server)
     } catch (e) { if (!enErreur) { enErreur = true; console.error('Palma, réglages : ' + e) } } // une seule fois, pour ne pas remplir le journal
+    if (t % 40 === 0 && !quetesEnErreur) try { suivreQuetes(event.server) } catch (e) { quetesEnErreur = true; console.error('Palma, réglages : suivi des quêtes arrêté. ' + e) }
+  })
+  // Commandes tapées en jeu par un op : pour l'historique du panel. Jamais les messages privés ni les commandes de tous les jours.
+  var IGNOREES = ['msg', 'tell', 'w', 'r', 'reply', 'me', 'teammsg', 'tm', 'trigger', 'home', 'sethome', 'delhome', 'back', 'spawn', 'tpa', 'tpahere', 'tpaccept', 'tpdeny', 'rtp', 'help', 'list']
+  var commandeEnErreur = false
+  ServerEvents.command(event => {
+    try {
+      var j = event.parseResults.getContext().getSource().getPlayer()
+      if (!j || !j.hasPermissions(2)) return
+      var t = String(event.input).replace(/^\//, ''), mots = t.split(' ')
+      if (IGNOREES.indexOf(mots[0].replace(/^.*:/, '')) >= 0 || (mots[0] === 'palma' && mots[1] !== 'admin')) return
+      console.info('[Admin] ' + j.username + ' /' + t)
+    } catch (e) { if (!commandeEnErreur) { commandeEnErreur = true; console.error('Palma, réglages : commandes non notées. ' + e) } }
   })
   PlayerEvents.loggedIn(event => { delete vus[String(event.player.getUuid())] })
   PlayerEvents.loggedOut(event => { delete vus[String(event.player.getUuid())] })

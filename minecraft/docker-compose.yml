@@ -49,7 +49,9 @@ services:
     environment:
       DISCORD_TOKEN: ${DISCORD_BOT_TOKEN:-}
       DISCORD_SALON: ${DISCORD_SALON}
-      DISCORD_ADMINS: "285470532785274880"   # LustyFR ; séparer par des virgules
+      DISCORD_SALON_INFOS: "1585137463939305676"   # salon « annonces » : fiche du serveur mise à jour
+      DISCORD_ADMINS: "285470532785274880,186565250827419648"   # LustyFR, Nehtars : admins du bot et du panel web
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}   # connexion au panel, posé par secret-panel.sh
       RCON_HOST: mc
       RCON_PASSWORD: ${RCON_PASSWORD}
       ADRESSE: mc.gldigital.be

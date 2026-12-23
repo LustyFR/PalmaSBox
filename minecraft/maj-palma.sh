@@ -5,6 +5,7 @@
 set -u   # pas de pipefail : « tar | grep -q » échouerait à tort
 BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, T et VERROU : seulement pour les tests
 . ./curseforge.sh
+trap 'grep -E "^(PACK_VERSION|NEOFORGE_VERSION)=" ~debian/minecraft/.env > ~debian/minecraft/bot-etat/versions' EXIT   # version affichée par le panel web
 LIEN="${1:-}"; ESSAI="${ESSAI:-}"
 T="${T:-/home/debian/maj}"; NEUF=$T/neuf; AVANT=$T/avant
 ORANGE=16753920; VERT=5763719; ROUGE=15548997; BLEU=5814783
@@ -37,7 +38,8 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
 }
 
 # ---------- 1. Télécharger et contrôler (le serveur tourne toujours) ----------
-FICHIER=""; NOTES=""; URL="$LIEN"; NOM=""
+FICHIER=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
+URL="$LIEN"; NOM=""
 if [ "$LIEN" = curseforge ]; then
   CF=$(env_lire CURSEFORGE_ID)
   [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas encore relié à CurseForge. En attendant : \`/maj lien:<lien du zip serveur>\`."
@@ -70,6 +72,7 @@ if [[ ${HOTE:-}  == we.tl || ${HOTE:-} == *wetransfer.com ]]; then
   URL=$(jq -nc --arg h "${BASH_REMATCH[5]}" --arg d "${BASH_REMATCH[4]}" '{security_hash:$h,intent:"entire_transfer"} + (if $d=="" then {} else {recipient_id:$d} end)' \
     | curl -s -m 30 -H 'Content-Type: application/json' -d @- "https://wetransfer.com/api/v4/transfers/${BASH_REMATCH[2]}/download" | jq -r '.direct_link // empty')
   [ -n "$URL" ] || abandon "WeTransfer n'a pas donné le fichier (lien expiré ou protégé par mot de passe)."
+  NOM=$(basename "${URL%%\?*}")   # nom du zip, pour y lire la version
 fi
 curl -sfL -A "$CF_UA" --proto =https --proto-redir =https -m 1200 --max-filesize 5000000000 -o "$NEUF/recu.zip" "$URL" || abandon "le téléchargement a échoué."
 unzip -tqq "$NEUF/recu.zip" >/dev/null 2>&1 || abandon "le fichier reçu n'est pas un zip valide."

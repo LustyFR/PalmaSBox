@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palma, panel du serveur</title><link rel="icon" href="/icone.png"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="barre">
+  <a class="marque" href="#accueil"><img src="/logo.png" width="52" height="52" alt="">Palma</a>
+  <nav aria-label="Pages">
+    <a href="#accueil">Accueil</a><a href="#moi">Mon profil</a><a href="#membres">Membres</a><a href="#quetes">Quêtes</a><a href="#stats">Statistiques</a><a href="#historique">Historique</a><a href="#carte" data-admin>Monde</a><a href="#commandes" data-admin>Commandes</a><a href="#sauvegardes" data-admin>Sauvegardes</a><a href="#console" data-admin>Console</a>
+  </nav>
+  <div class="moi"><span id="moi"></span><button id="sortir" class="discret">Se déconnecter</button></div>
+</header>
+<main id="page" tabindex="-1"></main>
+<dialog id="dialogue"><form method="dialog"><h2></h2><p></p><div class="champs"></div><div class="boutons"><button value="non" class="discret" formnovalidate>Annuler</button><button value="oui" class="principal"></button></div></form></dialog>
+<div id="avis" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

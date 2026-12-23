@@ -1,10 +1,14 @@
 // Bot Discord du serveur Minecraft : chat dans les deux sens, commandes, statut épinglé.
-import { Client, GatewayIntentBits, Events, SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, MessageFlags } from 'discord.js';
+import { Client, GatewayIntentBits, Events, SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, MessageFlags, ActivityType, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import net from 'node:net';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { Historique } from './historique.js';
+import { demarrerPanel } from './panel.js';
+import { Monde } from './joueurs.js';
+import { phraseSuivante } from './statuts.js';
 
-const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'mc.gldigital.be' } = process.env;
+const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'mc.gldigital.be', DISCORD_SALON_INFOS } = process.env;
 const ETAT = '/etat/statut.json';
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -258,7 +262,7 @@ async function lireStats() {
       const somme = o => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
       const cm = Object.entries(c).filter(([k]) => k.endsWith('_one_cm') && !k.includes('fall')).reduce((a, [, v]) => a + v, 0);
       const km_ = (...cles) => cles.reduce((a, k) => a + (c[`minecraft:${k}_one_cm`] ?? 0), 0) / 100000;
-      const top = o => { const e = Object.entries(o ?? {}).sort((a, b) => b[1] - a[1])[0]; return e ? { nom: joli(e[0]), n: e[1] } : null; };
+      const top = o => { const e = Object.entries(o ?? {}).filter(([k]) => k !== 'minecraft:air').sort((a, b) => b[1] - a[1])[0]; return e ? { nom: joli(e[0]), n: e[1] } : null; };
       joueurs.push({
         aPied: km_('walk', 'sprint', 'crouch'),
         nage: km_('swim', 'walk_under_water', 'walk_on_water'),
@@ -271,7 +275,7 @@ async function lireStats() {
         tueur: top(s['minecraft:killed_by']),
         coffresOuverts: c['minecraft:open_chest'] ?? 0,
         manges: Object.entries(s['minecraft:used'] ?? {}).filter(([k]) => /apple|bread|beef|pork|chicken|mutton|cod|salmon|potato|carrot|stew|pie|cookie|melon|berr|soup|steak|kelp/.test(k)).reduce((a, [, v]) => a + v, 0),
-        nom: noms[uuid] ?? uuid.slice(0, 8),
+        uuid, nom: noms[uuid] ?? uuid.slice(0, 8),
         temps: (c['minecraft:play_time'] ?? 0) / 20,
         morts: c['minecraft:deaths'] ?? 0,
         monstres: c['minecraft:mob_kills'] ?? 0,
@@ -296,7 +300,10 @@ const km = n => `${n.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} km`;
 
 // ---------- Message de statut épinglé ----------
 async function majStatut(salon) {
-  const embed = embedEtat(await lireEtat());
+  const etat = await lireEtat();
+  await historique.mesurer(etat);
+  if (DISCORD_SALON_INFOS) majInfos(salon.client, etat).catch(e => console.log('Infos :', e.message));
+  const embed = embedEtat(etat);
   let id = null;
   try { id = JSON.parse(await fs.readFile(ETAT, 'utf8')).messageId; } catch {}
   if (id) {
@@ -307,12 +314,36 @@ async function majStatut(salon) {
   await fs.writeFile(ETAT, JSON.stringify({ messageId: msg.id }));
 }
 
+// ---------- Fiche du serveur, dans le salon d'annonces : un seul message, modifié chaque minute ----------
+const INFOS = '/etat/infos.json';
+async function majInfos(client, e) {
+  const v = await lireVersions(), demarre = historique.chercher({ types: ['serveur'], texte: 'démarré', nombre: 1 })[0]?.t;
+  const pseudos = e.joueurs.map(j => j.replace(/_/g, '\\_')).join(', '), quand = demarre ? ` <t:${Math.floor(demarre / 1000)}:R>` : '';
+  const embed = new EmbedBuilder()
+    .setTitle('Palma').setURL(`https://${ADRESSE}`).setColor(e.enLigne ? 0xf3c456 : 0xed4245).setThumbnail(`https://${ADRESSE}/logo.png`)
+    .setDescription(e.enLigne ? `🟢 **En ligne**, démarré${quand}` : '🔴 **Fermé pour le moment**')
+    .addFields(
+      { name: 'Adresse', value: `\`${ADRESSE}\``, inline: true },
+      { name: 'Version', value: `Palma ${v.PACK_VERSION ?? '?'}`, inline: true },
+      { name: 'Joueurs', value: e.enLigne ? `${e.joueurs.length} sur ${e.max}` : 'Aucun', inline: true },
+      ...(pseudos ? [{ name: 'En jeu', value: pseudos }] : []),
+      { name: 'Rejoindre', value: 'Demande la whitelist à un admin, installe le modpack Palma dans la même version, puis connecte-toi avec l\'adresse.' })
+    .setFooter({ text: 'Redémarrage chaque nuit à 5 h' }).setTimestamp();
+  const contenu = { embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ouvrir le panel').setURL(`https://${ADRESSE}`))] };
+  const salon = await client.channels.fetch(DISCORD_SALON_INFOS);
+  let id = null; try { const j = JSON.parse(await fs.readFile(INFOS, 'utf8')); if (j.salon === salon.id) id = j.messageId; } catch {}
+  if (id) { try { await salon.messages.edit(id, contenu); return; } catch (x) { if (x.code !== 10008) throw x; } } // 10008 = message supprimé : on le recrée
+  const msg = await salon.send(contenu);
+  await fs.writeFile(INFOS, JSON.stringify({ salon: salon.id, messageId: msg.id }));
+  console.log('Fiche du serveur publiée');
+}
+
 // ---------- Guide épinglé (mis à jour à chaque démarrage du bot) ----------
 const AIDE = '/etat/aide.json';
 function embedsAide() {
   return [
     new EmbedBuilder().setColor(0x57f287).setTitle('📖 Commandes pour tout le monde')
-      .setDescription('`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
+      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
         { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
@@ -341,6 +372,7 @@ const ADMINS = (process.env.DISCORD_ADMINS ?? '').split(',').map(x => x.trim()).
 const commandes = [
   new SlashCommandBuilder().setName('statut').setDescription('État du serveur Minecraft'),
   new SlashCommandBuilder().setName('joueurs').setDescription('Joueurs connectés'),
+  new SlashCommandBuilder().setName('panel').setDescription('Lien du panel web : ton profil, les classements, le serveur'),
   new SlashCommandBuilder().setName('sauvegarde').setDescription('Lancer une sauvegarde maintenant'),
   new SlashCommandBuilder().setName('redemarrer').setDescription('Redémarrer le serveur (prévient les joueurs 30 s avant)'),
   new SlashCommandBuilder().setName('maj').setDescription('Mettre à jour le modpack du serveur : sauvegarde, fermeture, mise à jour, réouverture')
@@ -374,10 +406,29 @@ const nettoyer = t => t.replace(/[\r\n]+/g, ' ').trim();
 const taille = o => o >= 1073741824 ? `${(o / 1073741824).toFixed(1)} Go` : `${Math.round(o / 1048576)} Mo`;
 const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 
+// Ce qui est écrit dans l'historique pour une commande d'admin (rien pour une simple lecture)
+function noteAction(i) {
+  const o = k => i.options.getString(k)?.trim() ?? '', raison = () => o('raison') ? ` (${o('raison')})` : '';
+  switch (i.commandName) {
+    case 'sauvegarde': return 'Sauvegarde demandée';
+    case 'redemarrer': return 'Redémarrage demandé';
+    case 'maj': return `Mise à jour du modpack demandée (${o('lien') ? 'lien' : 'CurseForge'})`;
+    case 'commande': return `/${o('texte').replace(/^\//, '')}`;
+    case 'annonce': return `Annonce : ${o('texte')}`;
+    case 'whitelist': { const s = i.options.getSubcommand(); return s === 'liste' ? null : `Liste blanche : ${o('pseudo')} ${s === 'ajouter' ? 'ajouté' : 'retiré'}`; }
+    case 'kick': return `Expulsion de ${o('pseudo')}${raison()}`;
+    case 'ban': return `Bannissement de ${o('pseudo')}${raison()}`;
+    case 'deban': return `Débannissement de ${o('pseudo')}`;
+    default: return null;
+  }
+}
+
 async function executer(i) {
   const admin = i.memberPermissions?.has(ADMIN) || ADMINS.includes(i.user.id);
   if (RESERVEES.includes(i.commandName) && !admin)
     return i.reply({ content: 'Commande réservée aux admins du serveur Minecraft.', flags: MessageFlags.Ephemeral });
+  const note = noteAction(i);
+  if (note) await historique.noter(i.member?.displayName ?? i.user.username, i.via ?? 'Discord', note);
 
   switch (i.commandName) {
     case 'statut':
@@ -389,6 +440,9 @@ async function executer(i) {
       if (!e.enLigne) return i.reply('🔴 Le serveur est hors ligne.');
       return i.reply(e.joueurs.length ? `🎮 **${e.joueurs.length}/${e.max}** connectés : ${e.joueurs.join(', ')}` : '😴 Personne n\'est connecté.');
     }
+
+    case 'panel':
+      return i.reply({ content: `🖥️ Panel du serveur : https://${ADRESSE}\nConnexion avec ton compte Discord : ton profil, les quêtes, les classements et l\'état du serveur.`, flags: MessageFlags.Ephemeral });
 
     case 'sauvegarde': {
       await i.deferReply();
@@ -621,7 +675,57 @@ async function executer(i) {
   }
 }
 
+// ---------- Panel web ----------
+// Le panel lance les mêmes commandes que Discord : il imite une commande et récupère le texte de la réponse.
+async function agir(commandName, options, admin) {
+  let texte = '';
+  const garder = async m => { texte = typeof m === 'string' ? m : m.content ?? ''; };
+  if (commandName === 'message') { // écrit par un admin depuis le panel : dans le jeu et sur Discord
+    await historique.noter(admin.nom, 'Panel', `Message : ${options.texte}`);
+    direSurDiscord(`💬 **${admin.nom}** : ${options.texte}`, 0xf3c456);
+    await rcon(`tellraw @a ${JSON.stringify(['', { text: '[Admin] ', color: 'gold' }, { text: admin.nom, color: 'yellow' }, { text: `: ${options.texte}`, color: 'white' }])}`);
+    return 'Message envoyé en jeu et sur Discord.';
+  }
+  await executer({ commandName, via: 'Panel', user: { id: admin.id, username: admin.nom }, member: { displayName: admin.nom }, memberPermissions: null,
+    options: { getString: k => options[k] || null, getSubcommand: () => options.sous }, deferReply: async () => {}, reply: garder, editReply: garder });
+  // Comme les commandes Discord, dont la réponse est publique dans le salon (la console et /maj ont leur propre suivi)
+  if (['whitelist', 'kick', 'ban', 'deban', 'annonce', 'sauvegarde', 'redemarrer'].includes(commandName) && !texte.startsWith('ℹ️')) direSurDiscord(`${texte}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456);
+  return (commandName === 'commande' ? texte.replace(/^`.*`\n```\n([\s\S]*)\n```$/, '$1') : texte.replace(/\*\*|`|\p{Extended_Pictographic}\uFE0F?/gu, '')).trim();
+}
+// Lecture : la réponse Discord (météo, performances, pré-génération) mise à plat pour le panel
+async function outil(commandName, admin) {
+  let r = {};
+  const garder = async m => { r = typeof m === 'string' ? { texte: m } : { texte: m.content, ...m.embeds?.[0]?.toJSON() }; };
+  await executer({ commandName, via: 'Panel', user: { id: admin.id, username: admin.nom }, memberPermissions: null, options: { getString: () => null, getSubcommand: () => null }, deferReply: async () => {}, reply: garder, editReply: garder });
+  const net = t => (t ?? '').replace(/\*\*|`|[🟩⬜]/gu, '').trim();
+  return { titre: net(r.title ?? r.texte), texte: net(r.description), champs: (r.fields ?? []).map(f => ({ nom: net(f.name), valeur: net(f.value) })), note: net(r.footer?.text) };
+}
+const lireVersions = async () => Object.fromEntries((await fs.readFile('/etat/versions', 'utf8').catch(() => '')).split('\n').map(l => l.split('=')).filter(x => x.length === 2));
+
 // ---------- Démarrage ----------
+const historique = new Historique(), monde = new Monde();
+historique.completer = async e => {
+  const [livre, eq] = await Promise.all([monde.quetes(), monde.equipes()]), q = livre.parId.get(e.q), x = eq.find(y => y.id === e.eq);
+  return { ...e, equipe: x?.nom, joueurs: e.joueurs?.length ? e.joueurs : x?.membres.map(m => m.nom) ?? [], texte: q?.nom ?? 'Quête sans titre', detail: q?.chapitre ?? '' };
+};
+// Quêtes finies : annoncées sur Discord (en jeu, le pack le fait lui-même depuis la 0.12.0). Plusieurs d'un coup pour une équipe = un seul message.
+historique.surQuetes = async l => {
+  for (const groupe of Object.values(Object.groupBy(l, e => e.eq))) {
+    const qui = groupe[0].joueurs.join(' et ') || groupe[0].equipe || 'Un joueur', faites = historique.liste.filter(e => e.type === 'quete' && e.eq === groupe[0].eq).length, total = (await monde.quetes()).total;
+    const verbe = `${groupe[0].joueurs.length > 1 ? 'ont' : 'a'} terminé ${groupe.length > 1 ? `${groupe.length} quêtes` : 'la quête'}`, titres = groupe.map(e => `« ${e.texte} »`).join(', ');
+    direSurDiscord(`📜 **${qui}** ${verbe} **${titres}**\n-# ${groupe.at(-1).detail} · ${faites}/${total} quêtes`, 0x4cc3d9);
+  }
+};
+await historique.charger().catch(e => console.log('Historique :', e.message));
+const quetesDuMonde = () => monde.quetesFinies().then(l => historique.importerQuetes(l)).catch(e => console.log('Quêtes :', e.message));
+await quetesDuMonde();
+setInterval(quetesDuMonde, 600000); // filet de sécurité si une ligne du journal a été manquée
+setInterval(() => historique.suivre(), 3000);
+// Une panne du panel ne doit pas arrêter le bot. L'identifiant de l'application est la première partie du jeton du bot.
+await demarrerPanel({ admins: ADMINS, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions,
+  estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
+  prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
+  .catch(e => console.log('Panel non démarré :', e.message));
 const lancerSuivi = async () => {
   try { await suivi.envoyer('scoreboard objectives add morts deathCount {"text":"☠ Morts"}'); } catch { return setTimeout(lancerSuivi, 10000); }
   console.log('Suivi des joueurs actif');
@@ -641,6 +745,17 @@ if (!DISCORD_TOKEN) {
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
     await majAide(salon).catch(e => console.log('Guide :', e.message));
+    // Bio du bot. Un texte écrit à la main sur le portail Discord est laissé tel quel.
+    const BIO = `Le bot du serveur Minecraft Palma.\n\nServeur : ${ADRESSE}\nPanel : https://${ADRESSE}`, bio = (await c.application.fetch()).description ?? '';
+    if (bio !== BIO && (!bio || bio.startsWith('🌴 Panel du serveur'))) await c.application.edit({ description: BIO }).then(() => console.log('Bio mise à jour'), x => console.log('Bio :', x.message));
+    // Statut : une phrase par minute, et une fois sur cinq le nombre de joueurs
+    let tour = 0;
+    const phrase = async () => {
+      let texte = phraseSuivante();
+      try { const n = +(await rcon('list')).match(/There are (\d+) of/)[1]; if (n && tour++ % 5 === 0) texte = `🎮 ${n} joueur${n > 1 ? 's' : ''} sur l'île`; } catch { texte = '🔧 Serveur fermé, retour bientôt'; }
+      c.user.setPresence({ status: 'online', activities: [{ name: 'Palma', type: ActivityType.Custom, state: texte }] });
+    };
+    phrase(); setInterval(phrase, 60000);
     const boucle = () => majStatut(salon).catch(e => console.log('Statut :', e.message));
     await boucle(); setInterval(boucle, 60000);
   });
@@ -653,7 +768,7 @@ if (!DISCORD_TOKEN) {
     if (!texte) return;
     const nom = m.member?.displayName ?? m.author.username;
     const json = JSON.stringify(['', { text: '[Discord] ', color: 'blue' }, { text: nom, color: 'aqua' }, { text: `: ${texte.slice(0, 240)}`, color: 'white' }]);
-    try { await rcon(`tellraw @a ${json}`); console.log(`Discord → jeu : ${nom}`); }
+    try { await rcon(`tellraw @a ${json}`); console.log(`Discord → jeu : ${nom}`); historique.ajouter([{ t: Date.now(), type: 'discord', joueur: nom, texte: texte.slice(0, 240) }]).catch(() => {}); }
     catch (e) { console.log(`Discord → jeu échoué (${nom}) : ${e.message}`); await m.react('⚠️').catch(() => {}); }
   });
 
