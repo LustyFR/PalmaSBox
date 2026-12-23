@@ -10,7 +10,7 @@ const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 const hache = x => createHash('sha256').update(x).digest('hex');
 const lireJson = async (f, defaut) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return defaut; } };
 
-export async function demarrerPanel({ admins, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
+export async function demarrerPanel({ admins, chunky = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
   const fichiers = new Map();
   for (const f of await fs.readdir(pages)) fichiers.set('/' + f, { type: TYPES[f.split('.').pop()] ?? 'application/octet-stream', corps: await fs.readFile(`${pages}/${f}`) });
   const F_SESSIONS = `${etat}/sessions-panel.json`;
@@ -89,6 +89,7 @@ export async function demarrerPanel({ admins, estMembre = async () => false, pre
     },
     quetes: () => monde.pageQuetes(),
     carte: () => monde.carte(),
+    chunky: () => chunky.lire(),
     async outil(s, p) { // mêmes réponses que les commandes Discord en lecture, gardées 20 s
       const nom = p.get('nom'); if (!['meteo', 'performances', 'chunky'].includes(nom)) throw Object.assign(new Error('Inconnu.'), { code: 404 });
       const c = cacheOutils.get(nom); if (c && Date.now() - c.t < 20000) return c.p;
@@ -127,6 +128,7 @@ export async function demarrerPanel({ admins, estMembre = async () => false, pre
     message: b => ['message', { texte: phrase(b.texte, 240, true) }],
     annonce: b => ['annonce', { texte: phrase(b.texte, 200, true) }],
     commande: b => ['commande', { texte: phrase(b.texte, 1000, true) }],
+    chunky: b => ['chunky-action', { quoi: String(b.quoi ?? ''), monde: String(b.monde ?? ''), rayon: b.rayon, x: b.x, z: b.z, duree: b.duree, heure: String(b.heure ?? '') }],
     sauvegarde: () => ['sauvegarde', {}, true],
     redemarrer: () => ['redemarrer', {}, true],
     maj: b => ['maj', { lien: phrase(b.lien, 480) }],

@@ -14,9 +14,9 @@ exec 9>"${VERROU:-/run/maj-palma.lock}"; flock -n 9 || { echo "Une mise à jour 
 
 r() { docker exec mc rcon-cli "$1" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
 dire() { r "tellraw @a $(jq -nc --arg t "[Serveur] $1" '{text:$t,color:"gold"}')" >/dev/null; }
-discord() { # $1 = texte, $2 = couleur
+discord() { # $1 = texte, $2 = couleur, $3 = salon : COMMANDES par défaut, ANNONCE pour ce qui concerne les joueurs
   echo "$1"; [ -n "$ESSAI" ] && return
-  local url; url=$(grep -m1 '^DISCORD_WEBHOOK=' .env | cut -d= -f2-); [ -z "$url" ] && return
+  local url; url=$(grep -m1 "^DISCORD_WEBHOOK_${3:-COMMANDES}=" .env | cut -d= -f2-); [ -z "$url" ] && return
   jq -nc --arg t "${1:0:3900}" --argjson c "${2:-$BLEU}" '{embeds:[{description:$t,color:$c}],allowed_mentions:{parse:[]}}' \
     | curl -s -m 10 -H 'Content-Type: application/json' -d @- "$url" >/dev/null
 }
@@ -106,7 +106,7 @@ BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
-discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 2 minutes." $ORANGE
+discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 2 minutes." $ORANGE ANNONCE
 if ! r list | grep -q "There are 0 of"; then
   dire "Mise à jour du modpack ($VERSION) dans 2 minutes. Mettez-vous à l'abri !"; sleep 60
   dire "Mise à jour dans 1 minute !"; sleep 50; dire "Mise à jour dans 10 secondes !"; sleep 10
@@ -137,16 +137,16 @@ env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecri
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then
   mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
-  discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT
-  [ -n "$NOTES$MODS" ] && discord "$PATCH"
+  discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT ANNONCE
+  [ -n "$NOTES$MODS" ] && discord "$PATCH" $BLEU ANNONCE
   exit 0
 fi
-discord "⚠️ Le serveur ne démarre pas avec la nouvelle version. Retour à la version d'avant…" $ORANGE
+discord "⚠️ Le serveur ne démarre pas avec la nouvelle version. Retour à la version d'avant…" $ORANGE ANNONCE
 docker logs --tail 400 mc > "$T/echec.log" 2>&1
 docker compose stop -t 60 mc >/dev/null 2>&1
 rm -rf data/mods data/config data/kubejs data/world pack-config.neuf
 mv "$AVANT/mods" "$AVANT/config" "$AVANT/kubejs" "$AVANT/world" data/; cp -a "$AVANT/env" .env; rm -rf "$NEUF"
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
-if en_ligne; then discord "↩️ **Mise à jour ratée, serveur rouvert en $VERSION_AVANT**. Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE
-else discord "🔴 **Mise à jour ratée et serveur toujours fermé.** Sauvegarde : \`$(basename "$SAUV")\`. Une intervention sur le VPS est nécessaire." $ROUGE; fi
+if en_ligne; then discord "↩️ **Mise à jour ratée, serveur rouvert en $VERSION_AVANT**. Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE ANNONCE
+else discord "🔴 **Mise à jour ratée et serveur toujours fermé.** Sauvegarde : \`$(basename "$SAUV")\`. Une intervention sur le VPS est nécessaire." $ROUGE ANNONCE; fi
 exit 1

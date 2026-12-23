@@ -37,7 +37,7 @@ export function lireLigne(brut) {
 
 export class Historique {
   constructor({ etat = '/etat', logs = '/logs', max = 20000 } = {}) {
-    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surChat: () => {} });
+    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {} });
   }
   async charger() {
     const lire = async f => (await fs.readFile(f, 'utf8').catch(() => '')).split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
@@ -62,6 +62,8 @@ export class Historique {
     await this.ajouter(neufs.filter(e => e.type !== 'quete' || !this.dejaLa(e)));
     const quetes = neufs.filter(e => e.type === 'quete' && e.t > Date.now() - 120000); // pas d'annonce pour de vieilles lignes relues
     if (quetes.length) this.surQuetes(quetes);
+    const progres = neufs.filter(e => e.type === 'progres' && e.t > Date.now() - 120000);
+    if (progres.length) this.surProgres(progres);
     for (const e of neufs) if (e.type === 'chat' && e.t > Date.now() - 120000) await this.surChat(e);
   }
   dejaLa(e) { return this.liste.some(x => x.type === 'quete' && x.q === e.q && (x.eq === e.eq || x.t === e.t) && (e.src !== 'log' || Math.abs(x.t - e.t) < 6e5)); }

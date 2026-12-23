@@ -26,6 +26,6 @@ case "$1" in
     notes=$(cf_notes "$cf" "$id")
     jq -nc --arg n "$nom" --arg i "$installee" --arg p "${notes:0:3000}" --arg u "https://www.curseforge.com/projects/$cf" '{allowed_mentions:{parse:[]},embeds:[{title:("🆕 Palma " + $n + " disponible"),url:$u,color:16705372,
       description:("Le serveur est encore en **" + $i + "** : ne mettez pas votre modpack à jour tout de suite, vous ne pourriez plus vous connecter.\n\n" + $p),footer:{text:"Un admin lance la mise à jour du serveur avec /maj."}}]}' \
-      | curl -sf -m 10 -H 'Content-Type: application/json' -d @- "$(env_lire DISCORD_WEBHOOK)" >/dev/null && echo "$id" > .version-notifiee ;;
+      | curl -sf -m 10 -H 'Content-Type: application/json' -d @- "$(env_lire DISCORD_WEBHOOK_ANNONCE)" >/dev/null && echo "$id" > .version-notifiee ;;
   *) echo "usage : $0 redemarrage|verif-pack"; exit 1 ;;
 esac

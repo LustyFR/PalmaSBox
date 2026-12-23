@@ -17,7 +17,7 @@ services:
       USE_AIKAR_FLAGS: "true"
       # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)
       JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError"
-      MOTD: '§6§l✦ §e§lPalma §6§l✦ §8| §bpalma.gldigital.be\n§aServeur public §8• §fSur whitelist §8• §dMC 1.21.1'
+      MOTD: '§6§l✦ §e§lPalma §6§l✦ §8| §bpalma.gldigital.be\n§aServeur privé §8• §fSur whitelist §8• §dMC 1.21.1'
       DIFFICULTY: normal
       MAX_PLAYERS: "10"
       VIEW_DISTANCE: "8"
@@ -48,8 +48,10 @@ services:
       - mc
     environment:
       DISCORD_TOKEN: ${DISCORD_BOT_TOKEN:-}
-      DISCORD_SALON: ${DISCORD_SALON}
-      DISCORD_SALON_INFOS: "1585137463939305676"   # salon « annonces » : fiche du serveur mise à jour
+      DISCORD_SALON: ${DISCORD_SALON}   # #discussion-jeu : chat du jeu, arrivées, morts
+      DISCORD_SALON_ANNONCE: "1585344152105918547"   # fiche du serveur, mises à jour, redémarrages
+      DISCORD_SALON_SUCCES: "1585344324231495701"   # succès et quêtes
+      DISCORD_SALON_COMMANDES: "1585344347279327393"   # seul salon où les commandes marchent
       DISCORD_ADMINS: "285470532785274880,186565250827419648"   # LustyFR, Nehtars : admins du bot et du panel web
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}   # connexion au panel, posé par secret-panel.sh
       RCON_HOST: mc

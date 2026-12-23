@@ -32,10 +32,28 @@ function avis(texte, faute) { clearTimeout(minuterieAvis); $('#avis').replaceChi
 function demander({ titre, texte, bouton, danger, champs = [] }) {
   const d = $('#dialogue'), oui = d.querySelector('[value=oui]');
   d.querySelector('h2').textContent = titre; d.querySelector('p').textContent = texte ?? ''; d.querySelector('p').hidden = !texte;
-  d.querySelector('.champs').replaceChildren(...champs.map(c => h('label', {}, c.nom, h('input', { name: c.cle, required: c.requis, maxlength: c.max, pattern: c.motif, title: c.aide, placeholder: c.exemple, autocomplete: 'off' }))));
+  d.querySelector('.champs').replaceChildren(...champs.map(c => h('label', {}, c.nom, c.choix ? h('select', { name: c.cle }, Object.entries(c.choix).map(([v, n]) => h('option', { value: v, selected: v === c.valeur }, n))) : h('input', { name: c.cle, type: c.type ?? 'text', value: c.valeur ?? '', required: c.requis, maxlength: c.max, pattern: c.motif, title: c.aide, placeholder: c.exemple, autocomplete: 'off' }))));
   oui.textContent = bouton; oui.className = 'principal' + (danger ? ' danger' : '');
-  d.returnValue = ''; d.showModal(); (d.querySelector('input') ?? d.querySelector('[value=non]')).focus();
+  d.returnValue = ''; d.showModal(); (d.querySelector('input, select') ?? d.querySelector('[value=non]')).focus();
   return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'oui' ? Object.fromEntries(new FormData(d.querySelector('form'))) : null), { once: true }));
+}
+// Pré-génération (Chunky) : état, lancement à la main, programme de nuit
+function chunky(d) {
+  const nombre = (cle, nom, valeur, aide) => ({ cle, nom, valeur: String(valeur), requis: true, max: 8, motif: '-?[0-9]+', aide });
+  const zone = p => [{ cle: 'monde', nom: 'Monde', choix: d.mondes, valeur: p.monde }, nombre('rayon', 'Rayon en blocs (16 à 5000)', p.rayon, 'Un nombre'), nombre('x', 'Centre X', p.x, 'Un nombre'), nombre('z', 'Centre Z', p.z, 'Un nombre'), nombre('duree', 'Durée en minutes (10 à 180), puis pause', p.duree, 'Un nombre')];
+  const defaut = { monde: 'minecraft:overworld', rayon: 1000, x: 0, z: 0, duree: 90, heure: '03:00', ...d.programme }, ou = t => `${d.mondes[t.monde] ?? t.monde}, rayon ${t.rayon} blocs autour de ${t.x}, ${t.z}`;
+  const b = (nom, quoi, question, plus = {}, classe) => h('button', { class: classe, onclick: () => lancer('chunky', question, { quoi, ...plus }) }, nom);
+  const a = d.actif, p = d.programme, bloc = (t, titre) => [h('h3', {}, titre), h('div', { class: 'mission' }, h('span', {}, t.rayon ? ou(t) : d.mondes[t.monde] ?? t.monde), h('span', { class: 'nombre doux' }, t.total ? `${nb(t.faits)}/${nb(t.total)} chunks` : `${nb(t.faits)} chunks`), jauge(t.faits, t.total ?? 0, titre))];
+  return h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Pré-génération (Chunky)'), h('span', { class: 'etiquette' + (a ? ' la' : '') }, !d.joignable ? 'Serveur fermé' : a ? 'En cours' : 'À l\'arrêt')),
+    h('p', { class: 'doux' }, 'Crée la carte à l\'avance, pour que l\'exploration ne ralentisse plus le jeu.'),
+    a && [...bloc(a, 'En ce moment'), h('p', { class: 'doux petit' }, [a.vitesse != null && `${a.vitesse} chunks/s`, a.eta && `fin estimée dans ${a.eta}`, d.seance && `pause automatique à ${heure(d.seance.fin)}, lancée par ${d.seance.par}`].filter(Boolean).join(', '))],
+    d.taches.map(t => [...bloc(t, t.fini ? 'Terminée' : 'En pause'), !t.fini && !a && b('Reprendre', 'reprendre', null, { monde: t.monde })]),
+    !a && !d.taches.length && d.joignable && h('p', {}, 'Aucune pré-génération lancée pour l\'instant.'),
+    h('div', { class: 'filtres' }, a ? b('Mettre en pause', 'pause') : d.joignable && b('Lancer maintenant', 'lancer', { titre: 'Lancer une pré-génération', texte: 'Le serveur ralentit pendant ce temps : à faire de préférence sans joueur. Une ancienne tâche en pause sur ce monde est remplacée.', bouton: 'Lancer', champs: zone(defaut) }, {}, 'principal')),
+    h('h3', {}, 'Programme de nuit'),
+    p ? h('p', {}, `Chaque nuit à ${p.heure}, ${p.duree} min au plus : ${ou(p)}. `, h('strong', {}, p.ouverte ? 'Séance ouverte en ce moment.' : `Prochaine : ${dateCourte(p.prochain)} à ${heure(p.prochain)}.`)) : h('p', {}, 'Rien de programmé.'),
+    h('p', { class: 'doux petit' }, 'Ne tourne que si personne n\'est connecté, et reprend la nuit suivante là où elle s\'est arrêtée.'),
+    h('div', { class: 'filtres' }, b(p ? 'Modifier le programme' : 'Programmer', 'programmer', { titre: 'Programmer la pré-génération', texte: 'Conseillé : 03:00 pendant 90 min. Le redémarrage de 5 h libère ensuite la mémoire.', bouton: 'Enregistrer', champs: [{ cle: 'heure', nom: 'Heure de début', type: 'time', valeur: defaut.heure, requis: true }, ...zone(defaut)] }), p && b('Retirer le programme', 'deprogrammer', { titre: 'Retirer le programme de nuit ?', bouton: 'Retirer', danger: true })));
 }
 async function lancer(action, question, donnees = {}, rester = false) {
   const rep = question ? await demander(question) : {}; if (!rep) return;
@@ -233,8 +251,9 @@ const PAGES = {
       h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Dernières quêtes terminées'), h('a', { href: '#historique/quete' }, 'Toutes')), fil(l.slice(0, 15), 'Aucune pour l\'instant.'))];
   },
   async carte() {
-    const d = await api('carte');
-    return [h('div', {}, h('h1', {}, 'Monde'), h('p', { class: 'doux' }, 'Zones protégées, waystones et colonies. Coordonnées visibles par les admins seulement.')),
+    const [d, c] = await Promise.all([api('carte'), api('chunky')]);
+    return [h('div', {}, h('h1', {}, 'Monde'), h('p', { class: 'doux' }, 'Pré-génération, zones protégées, waystones et colonies. Coordonnées visibles par les admins seulement.')),
+      chunky(c),
       h('section', { class: 'panneau' }, h('h2', {}, 'Zones protégées (FTB Chunks)'), d.zones.length ? h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Équipe'), h('th', { class: 'nombre' }, 'Chunks'), h('th', { class: 'nombre' }, 'Gardés chargés'), h('th', {}, 'Où'))), h('tbody', {}, d.zones.map(z => h('tr', {}, h('td', {}, z.nom), h('td', { class: 'nombre' }, `${z.n}/${z.max}`), h('td', { class: 'nombre' }, `${z.charges}/${z.maxCharges}`), h('td', { class: 'petit' }, z.parDim.map(p => h('div', {}, `${p.dimension} : X ${p.de[0]} à ${p.a[0]}, Z ${p.de[1]} à ${p.a[1]}`)))))))) : h('p', { class: 'doux' }, 'Aucune zone protégée.')),
       h('div', { class: 'deux' }, h('section', { class: 'panneau' }, lieux(`Waystones (${d.waystones.length})`, d.waystones.map(w => ({ ...w, nom: (w.nom || 'Sans nom') + (w.joueur ? `, par ${w.joueur}` : '') })), 'Aucune.')), h('section', { class: 'panneau' }, lieux(`Colonies MineColonies (${d.colonies.length})`, d.colonies, 'Aucune colonie fondée.')))];
   },

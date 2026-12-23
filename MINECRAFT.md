@@ -30,7 +30,7 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 | GeoNight__ | geonight. (217255439111290880) | joueur (pas sur le nouveau Discord au 2026-12-23) |
 | Aneyrah | | joueur |
 
-Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist`.
+Le serveur est **privé, sur whitelist** (décision de Lusty, 2026-12-23) : on ajoute qui on veut, un admin le fait avec `/whitelist`.
 Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env` (Nehtars ; `/commande` sur Discord garde tous les droits).
 
 ### Discord
@@ -43,7 +43,7 @@ Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env
 | Webhook | « Serveur Palma » (logo `minecraft/palma-logo.jpeg`), URL dans `.env` (`DISCORD_WEBHOOK`) |
 | Changer le jeton | `ssh -t vps03 ./minecraft/jeton-bot.sh` (saisie masquée ; Lusty le tape lui-même) |
 
-**Changer de salon** : `DISCORD_SALON` et `DISCORD_WEBHOOK` dans `.env`, retirer `bot-etat/statut.json` et `aide.json`, recréer `bot`.
+**Changer de salon** : l'identifiant dans `docker-compose.yml` (`DISCORD_SALON` et `DISCORD_WEBHOOK*` dans `.env`), retirer `bot-etat/aide.json` si c'est « commandes », recréer `bot`.
 L'ancien Discord (« LustyFR'Discord ») garde le lien épinglé vers l'ancien monde ; les commandes du bot y ont été retirées.
 
 ---
@@ -103,7 +103,13 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - Historique des commandes tapées en jeu par un op : seulement celles que Minecraft écrit dans son journal (`[Nom: résultat]`). Le chat y est visible, pas les adresses IP.
 - `bot/joueurs.js` lit (sans écrire) les fichiers du monde : quêtes FTB (titres français du pack), succès, statistiques, position, inventaire, Palmes, âges et missions (`kubejs_persistent_data.nbt`). Minecraft les enregistre environ toutes les 5 min.
 - **Quêtes finies** : `palma_reglages.js` compare toutes les 2 s et écrit `[Quete] {équipe, quête, joueurs}` dans le journal ; le bot ajoute le titre et l'annonce sur Discord. En jeu, c'est le pack qui l'annonce depuis la 0.12.0 (`palma_ile.js`). Plus de 8 d'un coup = progression recopiée, pas d'annonce. Dans une équipe à plusieurs, tous les membres connectés sont cités.
-- Fiche du serveur dans le salon « annonces » (`DISCORD_SALON_INFOS`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.
+- **Salons Discord** (catégorie AMIS, réglés le 2026-12-23 ; ne plus rien publier dans l'autre « annonces », celui de INFORMATIONS) :
+  - **annonces** `1585344152105918547` : fiche du serveur, mises à jour et patch notes, démarrages, arrêts, plantages, `/annonce`. Bot seulement.
+  - **discussion-jeu** `1585283600994013194` : chat du jeu dans les deux sens, arrivées, départs, morts.
+  - **succès** `1585344324231495701` : succès et quêtes. Bot seulement.
+  - **commandes** `1585344347279327393` : guide épinglé, réponses, actions admin du panel, sauvegardes, étapes de `/maj`. Seul salon où les commandes marchent : ailleurs le bot refuse, et la permission est coupée dans les trois autres.
+  - Bot : `DISCORD_SALON` (discussion) et `DISCORD_SALON_ANNONCE/_SUCCES/_COMMANDES` dans `docker-compose.yml`. Scripts : un webhook par salon dans `.env` (`DISCORD_WEBHOOK`, `DISCORD_WEBHOOK_ANNONCE`, `DISCORD_WEBHOOK_COMMANDES`).
+- Fiche du serveur dans « annonces » (`DISCORD_SALON_ANNONCE`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.
 - **Formulaires** (`bot/formulaires.js`) : `/whitelist` `/annonce` `/commande` `/maj` `/kick` `/ban` `/deban` `/stats` ouvrent une fenêtre, avec des listes (joueurs connectés, connus, bannis ; 25 choix au plus chez Discord). Plus aucune option à taper. Les droits sont vérifiés à l'ouverture et à l'envoi.
 - Statut du bot : `bot/statuts.js`, 32 phrases, une par minute (nombre de joueurs une fois sur cinq, « Serveur fermé » si le jeu ne répond pas). Sa bio reçoit le lien du panel au démarrage s'il n'y est pas.
 - Lien avec Discord : `/panel` donne l'adresse ; les actions faites depuis le panel (whitelist, expulsion, bannissement, annonce, sauvegarde, redémarrage, message) sont publiées dans le salon. Les commandes de console ne vont que dans l'historique.
@@ -141,7 +147,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Sacs à dos | pas de lenteur avec plusieurs sacs (déjà réglé par le pack) |
 | MOTD, icône | `MOTD:` dans `docker-compose.yml` ; icône du pack (`data/server-icon.png`) |
 | Équipe FTB | à recréer en jeu par les joueurs : quêtes communes seulement dans la même équipe |
-| Pré-génération | aucune (Chunky est dans le pack) |
+| Pré-génération | aucune au départ ; à lancer ou à programmer dans le panel, page Monde (`bot/chunky.js`, réglages dans `bot-etat/chunky.json`). Séance de 180 min au plus, puis pause. Le programme de nuit ne tourne que sans joueur ; heure conseillée 03:00, pour que le redémarrage de 5 h vide la mémoire |
 
 ---
 
