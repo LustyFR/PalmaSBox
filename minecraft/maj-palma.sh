@@ -4,11 +4,10 @@
 # Étapes : télécharger et contrôler → prévenir → sauvegarder → fermer → remplacer → relancer. Si le serveur ne redémarre pas, retour à la version d'avant.
 set -u   # pas de pipefail : « tar | grep -q » échouerait à tort
 BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, T et VERROU : seulement pour les tests
-. ./curseforge.sh
+. ./curseforge.sh; . ./discord.sh
 trap 'grep -E "^(PACK_VERSION|NEOFORGE_VERSION)=" ~debian/minecraft/.env > ~debian/minecraft/bot-etat/versions' EXIT   # version affichée par le panel web
 LIEN="${1:-}"; ESSAI="${ESSAI:-}"
 T="${T:-/home/debian/maj}"; NEUF=$T/neuf; AVANT=$T/avant
-ORANGE=16753920; VERT=5763719; ROUGE=15548997; BLEU=5814783
 
 exec 9>"${VERROU:-/run/maj-palma.lock}"; flock -n 9 || { echo "Une mise à jour est déjà en cours."; exit 1; }
 
@@ -16,9 +15,7 @@ r() { docker exec mc rcon-cli "$1" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
 dire() { r "tellraw @a $(jq -nc --arg t "[Serveur] $1" '{text:$t,color:"gold"}')" >/dev/null; }
 discord() { # $1 = texte, $2 = couleur, $3 = salon : COMMANDES par défaut, ANNONCE pour ce qui concerne les joueurs
   echo "$1"; [ -n "$ESSAI" ] && return
-  local url; url=$(grep -m1 "^DISCORD_WEBHOOK_${3:-COMMANDES}=" .env | cut -d= -f2-); [ -z "$url" ] && return
-  jq -nc --arg t "${1:0:3900}" --argjson c "${2:-$BLEU}" '{embeds:[{description:$t,color:$c}],allowed_mentions:{parse:[]}}' \
-    | curl -s -m 10 -H 'Content-Type: application/json' -d @- "$url" >/dev/null
+  discord_embed "$1" "${2:-$BLEU}" "${3:-COMMANDES}" >/dev/null
 }
 abandon() { discord "❌ **Mise à jour annulée** : $1"$'\n'"Le serveur n'a pas été modifié." $ROUGE; rm -rf "$NEUF"; exit 1; }
 en_ligne() { # attend 8 min que le serveur réponde ; s'arrête avant si Java plante en boucle

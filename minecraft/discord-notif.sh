@@ -1,31 +1,32 @@
 #!/bin/bash
-# Envoie les événements du serveur Minecraft dans un salon Discord (webhook).
-# Un webhook par salon : DISCORD_WEBHOOK (discussion), DISCORD_WEBHOOK_ANNONCE, DISCORD_WEBHOOK_COMMANDES, ~/minecraft/.env. Lancé par le service minecraft-discord.
-cd "$(dirname "$0")"
+# Annonce sur Discord les événements du serveur Minecraft, sous le compte de Palma'Bot (discord.sh). Lancé par le service minecraft-discord.
+cd "$(dirname "$0")"; . ./discord.sh
 
-envoyer() { # $1 = texte, $2 = couleur, $3 = salon (ANNONCE par défaut, ou COMMANDES)
-  local url; url=$(grep -m1 "^DISCORD_WEBHOOK_${3:-ANNONCE}=" .env | cut -d= -f2-)
-  [ -z "$url" ] && return
-  jq -nc --arg t "$1" --argjson c "${2:-5814783}" '{embeds:[{description:$t,color:$c}]}' \
-    | curl -s -m 10 -H 'Content-Type: application/json' -d @- "$url" >/dev/null
-}
+envoyer() { discord_embed "$1" "$2" "${3:-ANNONCE}" >/dev/null; } # $1 = texte, $2 = couleur, $3 = salon
 chat() { # $1 = joueur, $2 = message (aucune mention @ possible)
-  local url; url=$(grep -m1 '^DISCORD_WEBHOOK=' .env | cut -d= -f2-)
-  [ -z "$url" ] && return
-  jq -nc --arg t "💬 **$1** : $2" '{content:$t,allowed_mentions:{parse:[]}}' \
-    | curl -s -m 10 -H 'Content-Type: application/json' -d @- "$url" >/dev/null
+  jq -nc --arg t "💬 **$1** : $2" '{content:$t[0:1900],allowed_mentions:{parse:[]}}' | discord_appel POST "channels/$(salon_id DISCUSSION)/messages" >/dev/null
+}
+# Un seul message d'arrêt et de retour dans « annonces » : publié à la fermeture, modifié à l'ouverture, remplacé la fois suivante.
+SUIVI=bot-etat/redemarrage.txt
+fermeture() {
+  local ancien; ancien=$(cat "$SUIVI" 2>/dev/null); [[ $ancien =~ ^[0-9]+$ ]] && discord_appel DELETE "channels/$(salon_id ANNONCE)/messages/$ancien" </dev/null
+  discord_embed "🟠 **Redémarrage en cours**"$'\n'"De retour dans 2 à 3 minutes." $ORANGE ANNONCE > "$SUIVI"; touch "$SUIVI.attente"
+}
+ouverture() {
+  local t="🟢 **Serveur de retour**"$'\n'"Ouvert <t:$(date +%s):R>, bon jeu !" id=""
+  [ -f "$SUIVI.attente" ] && id=$(cat "$SUIVI" 2>/dev/null); rm -f "$SUIVI.attente"
+  { [ -n "$id" ] && [ -n "$(discord_embed "$t" $VERT ANNONCE "$id")" ]; } || discord_embed "$t" $VERT ANNONCE > "$SUIVI"
 }
 RE_CHAT='\]: (\[Not Secure\] )?<([^<>]{3,40})> (.*)$'
-VERT=5763719; ROUGE=15548997; ORANGE=16753920; BLEU=5814783
 
 suivre_jeu() {
   while true; do
     docker logs -f --since 1s mc 2>&1 | sed -u 's/\x1b\[[0-9;]*[A-Za-z]//g' | while IFS= read -r l; do
       if [[ $l == *"/MinecraftServer]: "* && $l =~ $RE_CHAT ]]; then [[ ${BASH_REMATCH[3]} == '!lier'* ]] || chat "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"; continue; fi
       case "$l" in
-        *"]: Done ("*)            envoyer "🟢 **Serveur en ligne** (démarré en $(sed -E 's/.*Done \(([0-9.]+)s\).*/\1/' <<<"$l") s)" $VERT ;;
+        *"]: Done ("*)            ouverture ;;
         # Connexions / déconnexions : annoncées par le bot Discord (+ et −), plus ici.
-        *"]: Stopping server"*)   envoyer "🟠 **Le serveur redémarre ou s'arrête**" $ORANGE ;;
+        *"]: Stopping server"*)   fermeture ;;
         *"[Chunky] Task finished for "*) envoyer "🗺️ **Pré-génération de la carte terminée** ($(sed -E 's/.*Task finished for ([^.]+)\. Processed: ([0-9]+) chunks.*Total time: ([0-9:]+).*/\1 · \2 chunks · \3/' <<<"$l"))" $VERT COMMANDES ;;
       esac
     done

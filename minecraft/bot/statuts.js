@@ -8,8 +8,28 @@ export const PHRASES = [
   '🎣 Pêche depuis le ponton', '🚀 Prépare la fusée', '💾 Veille sur les sauvegardes', '🥕 Négocie avec les villageois', '🧭 Cherche le nord',
   '🏆 Met à jour les classements', '🐔 Court après une poule',
 ];
-let reste = [];
+// Fêtes, toutes seules chaque année (mêmes dates que palma_noel.js, fuseau du conteneur) : Noël du 1er au 27 décembre, Nouvel An du 30 décembre au 2 janvier
+export function fete(d = new Date()) {
+  const mois = d.getMonth() + 1, jour = d.getDate();
+  if (mois === 12 && jour <= 27) return { noel: true, code: 'noel', signe: '❄️', couleur: 0xc8323c, titre: jour === 24 ? 'Joyeux réveillon' : jour === 25 ? 'Joyeux Noël' : 'Joyeuses fêtes' };
+  if (mois === 12 && jour >= 30) return { noel: false, code: 'an', signe: '🎆', couleur: 0x9b6bff, titre: jour === 31 ? 'Bon réveillon' : 'Bientôt la nouvelle année' };
+  if (mois === 1 && jour <= 2) return { noel: false, code: 'an', signe: '🎆', couleur: 0x9b6bff, titre: `Bonne année ${d.getFullYear()}` };
+  return null;
+}
+const PHRASES_NOEL = [
+  '🎄 Décore le sapin du spawn', '🎁 Emballe les coffres', '❄️ Pellette la neige de Palma', '⛄ Construit un golem de neige', '🦌 Attelle les rennes',
+  '🍪 Laisse des cookies au Père Noël', '🔔 Accorde les clochettes', '🧦 Accroche les chaussettes', '☕ Prépare le chocolat chaud', '🎅 Vérifie la liste des joueurs sages',
+  '🌟 Pose l\'étoile sur le phare', '🐑 Tricote des pulls en laine',
+];
+const PHRASES_NOUVEL_AN = [
+  '🎆 Prépare le feu d\'artifice', '🧨 Cache les fusées des creepers', '🥂 Met le jus de pomme au frais', '🎉 Gonfle les ballons', '🕛 Surveille l\'horloge',
+  '📝 Écrit ses bonnes résolutions', '🪩 Accroche la boule à facettes', '🎶 Répète le décompte', '✨ Distribue des paillettes', '💎 Souhaite santé, bonheur et diamants',
+];
+let reste = [], saison = null;
 export function phraseSuivante() {
-  if (!reste.length) reste = PHRASES.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const f = fete(), s = f ? f.titre : '';
+  if (s !== saison) { saison = s; reste = []; } // la fête change : on n'attend pas la fin de la liste
+  const theme = !f ? [] : f.noel ? PHRASES_NOEL : PHRASES_NOUVEL_AN;
+  if (!reste.length) reste = [...theme, ...theme, ...PHRASES].map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   return reste.pop();
 }

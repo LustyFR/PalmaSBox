@@ -61,7 +61,11 @@
 
   // ---------- en-tête et bas de la liste ----------
   function enTete(serveur, p, v, g, couleurG, n) {
-    var haut = [['\n✦ ', 'gold'], ['Palma', 'yellow', true], [' ✦\n', 'gold']]
+    var fete = lire(serveur, 'palma_fete') // écrit par palma_noel.js, vide hors saison
+    if (!fete.titre) fete = null
+    var haut = !fete ? [['\n✦ ', 'gold'], ['Palma', 'yellow', true], [' ✦\n', 'gold']]
+      : fete.noel ? [['\n❄ ', 'aqua'], ['✦ ', 'red'], ['Palma', 'white', true], [' ✦', 'green'], [' ❄\n', 'aqua'], [fete.titre + ' !\n', 'red', true], [fete.detail + '\n', 'white']]
+      : [['\n✦ ', 'light_purple'], ['✦ ', 'aqua'], ['Palma', 'gold', true], [' ✦', 'aqua'], [' ✦\n', 'light_purple'], [fete.titre + ' !\n', 'yellow', true], [fete.detail + '\n', 'white']]
     if (g) haut.push([g.nom + '\n', couleurG])
     var bas = [['\n' + n + '/' + serveur.getMaxPlayers(), 'green'], ['  •  ', 'dark_gray'], ['palma.gldigital.be', 'aqua'], ['\nDiscord : ', 'gray'], [DISCORD + '\n', 'blue']]
     var cle = JSON.stringify([haut, bas])
