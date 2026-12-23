@@ -25,13 +25,13 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 
 | Minecraft | Discord | Rôle |
 |---|---|---|
-| LustyFR | lustyfr (285470532785274880) | **admin (op)**, propriétaire du serveur Minecraft, admin du bot |
+| LustyFR | lustyfr (285470532785274880) | propriétaire du serveur Minecraft, admin du bot. **Plus op depuis le 2026-12-23** (à sa demande) |
 | Nehtars | nehtars (186565250827419648) | joueur, propriétaire du nouveau Discord |
 | GeoNight__ | geonight. (217255439111290880) | joueur (pas sur le nouveau Discord au 2026-12-23) |
 | Aneyrah | | joueur |
 
 Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist ajouter`.
-Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env`.
+Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env` (vide : personne n'est op ; `/commande` sur Discord garde tous les droits).
 
 ### Discord
 
@@ -70,7 +70,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 | Unité | Rôle |
 |---|---|
 | `minecraft-discord.service` | `discord-notif.sh` : webhook (serveur en ligne/arrêt, plantage, sauvegardes, Chunky fini, chat jeu → Discord) |
-| `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage) déposées dans `bot-demandes/` |
+| `minecraft-bot-demandes.path/.service` | `bot-demandes.sh` : exécute les demandes du bot (sauvegarde, redémarrage, mise à jour du pack) déposées dans `bot-demandes/` |
 | `minecraft-redemarrage.timer` | **05:00** chaque nuit : `planning.sh redemarrage` prévient les joueurs puis **recrée** le conteneur. Jouable environ 2 min 30 après |
 
 ---
@@ -78,7 +78,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 ## 3. Bot Discord
 
 - **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky`
-- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
+- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/maj` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
 
 Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR). Discord ne sait pas montrer
 une commande à une seule personne : elles sont visibles de tous, et le bot les refuse aux autres.
@@ -109,7 +109,14 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Messages admin | `logAdminCommands` et `commandBlockOutput` false, `BROADCAST_RCON_TO_OPS=false` |
 | Homes | **2 max** par joueur (`home.max` dans `config/ftbessentials.snbt` ; pas de FTB Ranks dans ce pack) |
 | Chunks d'équipe | `party_limit_mode: "sum"` : 500 protégés et 25 chargés **par membre**, additionnés (`config/ftbchunks-world.snbt`) |
-| Chunks hors ligne | `force_load_mode: "always"` : ils restent actifs quand tout le monde est déconnecté |
+| Chunks hors ligne | `force_load_mode: "always"` : ils restent actifs quand tout le monde est déconnecté, sans limite de jours. En 1.21.1 le serveur ne se met pas en pause à vide |
+| Tableau d'équipe et Tab | `minecraft/kubejs-reglages/palma_reglages.js`, copié dans `data/kubejs/server_scripts/` (remis par `maj-palma.sh`). Tableau à droite : vie des membres et alliés connectés de son équipe FTB. Tab groupé par équipe, une couleur par équipe (`/palma couleur equipe` reste prioritaire, sauf « orange », la couleur par défaut du pack). `/tableau` en jeu le masque. Pas de vie au-dessus des mobs : le pack la montre déjà (Jade). Équipes de scores `pr_*` = copies des `palma_*` du pack |
+| Morts au-dessus des joueurs | `scoreboard objectives setdisplay below_name morts` (enregistré dans le monde) |
+| Position sur la carte | équipe et alliés seulement. Tout le monde : `location_mode_override: true` dans `ftbchunks-world.snbt` |
+| Scripts KubeJS | **jamais de `/kubejs reload server-scripts` avec des joueurs** : les commandes `/palma` gardent l'ancienne copie des données et peuvent écraser les Palmes. Redémarrer à la place |
+| Faim au spawn | sur l'île (rayon 52 autour de 0, 0, dès y = 226), la barre est remplie toutes les 2 s : `palma_reglages:nourrir` du même datapack. Si le pack déplace l'île (`BASE`, `D.ile` dans `palma_ile.js`), changer les coordonnées |
+| PNJ en zone protégée | utilisables par tous : `interaction` (Nehtars et Marius de l'île), villageois, marchands, citoyens MineColonies, montures, waystones. Datapack `minecraft/datapack-reglages/`, copié dans `data/world/datapacks/palma-reglages/` (survit aux mises à jour du pack) |
+| Fake players (machines) | dans une zone protégée, acceptés si la machine agit au nom d'un membre ou allié. Les machines **sans propriétaire** sont bloquées, sauf équipe avec `ftbchunks:allow_fake_players` activé. Défaut laissé à non : serveur public |
 | Sacs à dos | pas de lenteur avec plusieurs sacs (déjà réglé par le pack) |
 | MOTD, icône | `MOTD:` dans `docker-compose.yml` ; icône du pack (`data/server-icon.png`) |
 | Équipe FTB | à recréer en jeu par les joueurs : quêtes communes seulement dans la même équipe |
@@ -120,7 +127,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 ## 5. Pièges connus
 
 1. **SimpleBackups** (mod du pack) fait ses propres copies toutes les 2 h : coupé (`enabled = false` dans `config/simplebackups-common.toml`).
-   Ne pas le réactiver, et le **recouper après chaque mise à jour** du pack (sur l'ancien serveur, un mod semblable a rempli le disque).
+   Ne pas le réactiver (`maj-palma.sh` le recoupe après chaque mise à jour) (sur l'ancien serveur, un mod semblable a rempli le disque).
 2. **Mémoire** : pleine, Java s'arrête net (`ExitOnOutOfMemoryError`) et Docker relance. Une pré-génération Chunky avait rempli 8 Go en 2 h
    sur l'ancien serveur : prévoir des redémarrages si on en lance une.
 3. **« Backup failed with exit code 1 » précédé de « Dat files changed »** : l'archive est complète, ce n'est pas un échec.
@@ -129,7 +136,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 6. **1.21.1** : gamerules en camelCase, `time query daytime`, stats dans `world/stats/<uuid>.json`.
 7. Noms : le pack met l'équipe devant (`[Équipe]Nom`) dans le journal. Pour les présences, lire `list uuids`.
 8. Au démarrage, des erreurs de recettes et de classes client (Productive Bees, Tinkers…) sont normales.
-9. **RCON mélange parfois les réponses** de connexions simultanées (vu aussi en 1.21.1) : relancer la commande, et ne lire que les lignes au format attendu.
+9. **RCON mélange les réponses** de commandes simultanées. Le bot les envoie une par une (`enFile`) ; à la main avec `rcon-cli`, ça peut encore arriver : relancer la commande, et ne lire que les lignes au format attendu.
 10. Fichiers copiés depuis Windows : retirer les CRLF sur le VPS (`sed -i 's/\r$//' fichier`).
 
 ---
@@ -153,9 +160,20 @@ ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compos
 ```
 Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484 », « Commandes enregistrées », « Guide mis à jour ».
 
-**Mettre à jour le pack** : `/sauvegarde`, arrêter `mc`, remplacer `mods`, `config` et `kubejs` dans `data/` par ceux du nouveau zip serveur,
-garder `world`, puis **remettre nos réglages de `config/`** (SimpleBackups coupé, `home.max` 2, `sum`, `always`) avant de relancer.
-Vérifier la version de NeoForge du zip (`start.sh`) et la reporter dans `docker-compose.yml`. Tous les joueurs doivent avoir la même version.
+**Mettre à jour le pack** : `/maj` sur Discord prend la dernière version **CurseForge** (il lui faut un pack serveur avec « Server » dans le nom du fichier).
+Tant que CurseForge n'a pas validé Palma : `/maj lien:<lien>` (WeTransfer, GitHub ou `edge.forgecdn.net`, vers le zip **serveur** ou un transfert qui le contient).
+**À faire à la validation** : `CURSEFORGE_ID=<numéro du projet>` dans `~/minecraft/.env` (« Project ID » sur la page CurseForge). Rien d'autre.
+Après chaque mise à jour, le **patch note** est publié tout seul : notes CurseForge des versions passées + mods ajoutés, mis à jour, retirés.
+`minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
+Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, le lien marche toujours).
+`maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (2 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
+remet nos réglages, met à jour NeoForge et rouvre. Si le serveur ne démarre pas : retour automatique à la version d'avant (journal dans `~/maj/echec.log`).
+Versions installées : `PACK_VERSION` et `NEOFORGE_VERSION` dans `.env`. Refusé si ce n'est plus Minecraft 1.21.1 : à faire à la main.
+Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sans rien changer :
+```bash
+ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'   # ou un lien
+```
+Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 ; **pas encore de vraie mise à jour**.
 
 **Santé générale**
 ```bash

@@ -1,0 +1,149 @@
+#!/bin/bash
+# Met à jour le serveur Palma (mods, config, kubejs et NeoForge) depuis CurseForge ou un lien vers le zip serveur. Lancé par /maj sur Discord (bot-demandes.sh).
+# Usage : sudo ./maj-palma.sh curseforge | <lien https>      ESSAI=1 : télécharge et contrôle seulement, sans toucher au serveur.
+# Étapes : télécharger et contrôler → prévenir → sauvegarder → fermer → remplacer → relancer. Si le serveur ne redémarre pas, retour à la version d'avant.
+set -u   # pas de pipefail : « tar | grep -q » échouerait à tort
+BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, T et VERROU : seulement pour les tests
+. ./curseforge.sh
+LIEN="${1:-}"; ESSAI="${ESSAI:-}"
+T="${T:-/home/debian/maj}"; NEUF=$T/neuf; AVANT=$T/avant
+ORANGE=16753920; VERT=5763719; ROUGE=15548997; BLEU=5814783
+
+exec 9>"${VERROU:-/run/maj-palma.lock}"; flock -n 9 || { echo "Une mise à jour est déjà en cours."; exit 1; }
+
+r() { docker exec mc rcon-cli "$1" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
+dire() { r "tellraw @a $(jq -nc --arg t "[Serveur] $1" '{text:$t,color:"gold"}')" >/dev/null; }
+discord() { # $1 = texte, $2 = couleur
+  echo "$1"; [ -n "$ESSAI" ] && return
+  local url; url=$(grep -m1 '^DISCORD_WEBHOOK=' .env | cut -d= -f2-); [ -z "$url" ] && return
+  jq -nc --arg t "${1:0:3900}" --argjson c "${2:-$BLEU}" '{embeds:[{description:$t,color:$c}],allowed_mentions:{parse:[]}}' \
+    | curl -s -m 10 -H 'Content-Type: application/json' -d @- "$url" >/dev/null
+}
+abandon() { discord "❌ **Mise à jour annulée** : $1"$'\n'"Le serveur n'a pas été modifié." $ROUGE; rm -rf "$NEUF"; exit 1; }
+en_ligne() { # attend 8 min que le serveur réponde ; s'arrête avant si Java plante en boucle
+  for _ in $(seq 1 96); do
+    r list | grep -q "players online" && return 0
+    [ "$(docker inspect -f '{{.RestartCount}}' mc 2>/dev/null || echo 0)" -ge 2 ] && return 1
+    sleep 5
+  done; return 1
+}
+reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier absent sera créé par le mod : on le signale.
+  local f
+  regler() { f="data/config/$1"; if [ -f "$f" ]; then sed -i -E "$2" "$f"; grep -qE "$3" "$f" || echo "⚠️ Réglage à vérifier : \`$1\`"; else echo "⚠️ Réglage à vérifier : \`$1\` (absent)"; fi; }
+  regler simplebackups-common.toml '0,/^enabled = true/s//enabled = false/' '^enabled = false'
+  regler ftbchunks-world.snbt 's/(party_limit_mode:) "[a-z]+"/\1 "sum"/; s/(force_load_mode:) "[a-z]+"/\1 "always"/' 'force_load_mode: "always"'
+  regler ftbessentials.snbt '/^\t\thome: \{/,/^\t\t\}/ s/^(\t+max:) [0-9]+$/\1 2/' '^\s+max: 2$'
+  regler sophisticatedbackpacks-server.toml 's/(tooManyBackpacksSlowness =) true/\1 false/' 'tooManyBackpacksSlowness = false'
+}
+
+# ---------- 1. Télécharger et contrôler (le serveur tourne toujours) ----------
+FICHIER=""; NOTES=""; URL="$LIEN"; NOM=""
+if [ "$LIEN" = curseforge ]; then
+  CF=$(env_lire CURSEFORGE_ID)
+  [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas encore relié à CurseForge. En attendant : \`/maj lien:<lien du zip serveur>\`."
+  VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard, ou donnez un lien."
+  FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
+  VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")
+  if cf_deja "$FICHIER" "$VERSION"; then
+    [ -z "$ESSAI" ] && [ "$VERSION" = "$(env_lire PACK_VERSION)" ] && env_ecrire PACK_FICHIER "$FICHIER"
+    discord "👍 Le serveur est déjà à jour (**$(env_lire PACK_VERSION)**, dernière version CurseForge : $VERSION). Rien n'a été modifié."; exit 0
+  fi
+  SERVEUR=$(cf_serveur "$CF" "$FICHIER"); [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom), ou donnez un lien."
+  URL="$CF_API/$CF/files/$SERVEUR/download"
+  # notes de toutes les versions depuis celle installée (5 max) ; seulement la dernière si on ne connaît pas l'installée
+  for v in $(jq -r --argjson i "$(env_lire PACK_FICHIER | grep -E '^[0-9]+$' || echo $((FICHIER - 1)))" '[.[] | select(.id > $i)][:5][] | .id' <<<"$VERSIONS"); do
+    n=$(cf_notes "$CF" "$v"); [ -n "$n" ] && NOTES+="**$(jq -r --argjson v "$v" '.[] | select(.id == $v) | .nom' <<<"$VERSIONS")**"$'\n'"$n"$'\n\n'
+  done
+else
+HOTE=$(sed -nE 's#^https://([A-Za-z0-9.-]+)/[^[:space:]]*$#\1#p' <<<"$LIEN")
+case "$HOTE" in
+  we.tl|wetransfer.com|*.wetransfer.com|edge.forgecdn.net|mediafilez.forgecdn.net|github.com) ;;
+  *) abandon "lien refusé. Il faut un lien https WeTransfer, GitHub ou CurseForge (edge.forgecdn.net) vers le zip **serveur**." ;;
+esac
+fi
+rm -rf "$NEUF"; mkdir -p "$NEUF"
+[ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -ge 15 ] || abandon "moins de 15 Go libres sur le disque."
+discord "⬇️ **Mise à jour du modpack** : téléchargement et contrôle du fichier. Le serveur reste ouvert pour l'instant."
+if [[ ${HOTE:-}  == we.tl || ${HOTE:-} == *wetransfer.com ]]; then
+  PAGE=$(curl -sL -m 30 -o /dev/null -w '%{url_effective}' "$LIEN")
+  [[ $PAGE =~ ^https://([a-z0-9-]+\.)?wetransfer\.com/downloads/([a-f0-9]+)/(([a-f0-9]+)/)?([a-f0-9]+)([?#].*)?$ ]] || abandon "ce lien WeTransfer n'est pas valide ou a expiré."
+  URL=$(jq -nc --arg h "${BASH_REMATCH[5]}" --arg d "${BASH_REMATCH[4]}" '{security_hash:$h,intent:"entire_transfer"} + (if $d=="" then {} else {recipient_id:$d} end)' \
+    | curl -s -m 30 -H 'Content-Type: application/json' -d @- "https://wetransfer.com/api/v4/transfers/${BASH_REMATCH[2]}/download" | jq -r '.direct_link // empty')
+  [ -n "$URL" ] || abandon "WeTransfer n'a pas donné le fichier (lien expiré ou protégé par mot de passe)."
+fi
+curl -sfL -A "$CF_UA" --proto =https --proto-redir =https -m 1200 --max-filesize 5000000000 -o "$NEUF/recu.zip" "$URL" || abandon "le téléchargement a échoué."
+unzip -tqq "$NEUF/recu.zip" >/dev/null 2>&1 || abandon "le fichier reçu n'est pas un zip valide."
+
+ZIP="$NEUF/recu.zip"
+if ! unzip -Z1 "$ZIP" | grep -q '^mods/.*\.jar$'; then # transfert avec plusieurs fichiers : on prend le zip serveur
+  DEDANS=$(unzip -Z1 "$ZIP" | grep -iE '^[^/]*server[^/]*\.zip$' | head -1)
+  [ -n "$DEDANS" ] || abandon "pas de pack serveur dans ce fichier (il faut un dossier \`mods\`, ou un zip avec « Server » dans son nom)."
+  unzip -p "$ZIP" "$DEDANS" > "$NEUF/serveur.zip" && rm "$ZIP"; ZIP="$NEUF/serveur.zip"; NOM="$DEDANS"
+  unzip -tqq "$ZIP" >/dev/null 2>&1 || abandon "le zip serveur est abîmé."
+fi
+unzip -Z1 "$ZIP" | grep -qE '(^/|(^|/)\.\.(/|$)|\\)' && abandon "le zip contient des chemins interdits."
+mkdir "$NEUF/pack" && unzip -qq "$ZIP" -d "$NEUF/pack" || abandon "décompression impossible."
+[ -z "$(find "$NEUF/pack" -type l -print -quit)" ] || abandon "le zip contient des liens symboliques."
+for d in mods config kubejs; do [ -d "$NEUF/pack/$d" ] || abandon "dossier \`$d\` absent du pack serveur."; done
+NB=$(find "$NEUF/pack/mods" -name '*.jar' | wc -l); [ "$NB" -ge 100 ] || abandon "seulement $NB mods dans le pack, c'est trop peu pour Palma."
+NEO=$(sed -nE 's/^NEO=([0-9.]+)\r?$/\1/p' "$NEUF/pack/start.sh" 2>/dev/null | head -1)
+[[ $NEO =~ ^21\.1\.[0-9]+$ ]] || abandon "version de NeoForge « ${NEO:-inconnue} » : ce n'est plus Minecraft 1.21.1, cette mise à jour doit se faire à la main."
+NEO_AVANT=$(grep -m1 '^NEOFORGE_VERSION=' .env | cut -d= -f2-)
+[ -n "$FICHIER" ] || VERSION=$(grep -oP '(?i)palma-server-\K[0-9][0-9A-Za-z.-]*(?=\.zip$)' <<<"${NOM:-$(basename "${LIEN%%\?*}")}"); VERSION="${VERSION:-du $(date +%d/%m/%Y)}"
+VERSION_AVANT=$(grep -m1 '^PACK_VERSION=' .env | cut -d= -f2-)
+AJOUTS=$(comm -13 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort)); RETRAITS=$(comm -23 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort))
+# Liste des mods changés : même nom sans le numéro de version = mis à jour
+sans_version() { sed -E 's/\.jar$//; s/[-_+ ]?\[?(mc|v|neoforge-|forge-)?[0-9]+\..*$//I' | tr A-Z a-z | sort -u; }
+A=$(grep . <<<"$AJOUTS" | sans_version); B=$(grep . <<<"$RETRAITS" | sans_version)
+ligne() { local n; n=$(grep -c . <<<"$2"); [ "$n" -gt 0 ] && echo "$1 ($n) : $(grep . <<<"$2" | head -40 | paste -sd, | sed 's/,/, /g')$([ "$n" -gt 40 ] && echo …)"; }
+MODS=$(ligne "➕ Ajoutés" "$(comm -23 <(echo "$A") <(echo "$B"))"; ligne "🔁 Mis à jour" "$(comm -12 <(echo "$A") <(echo "$B"))"; ligne "➖ Retirés" "$(comm -13 <(echo "$A") <(echo "$B"))")
+[ ${#NOTES} -gt 2600 ] && NOTES="${NOTES:0:2600}…"$'\n'"[Suite sur CurseForge](https://www.curseforge.com/projects/${CF:-})"$'\n\n'
+PATCH="📜 **Patch note : Palma $VERSION**"$'\n\n'"${NOTES}${MODS:+**Mods**$'\n'$MODS}"
+BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $NB mods ($(grep -c . <<<"$AJOUTS") fichiers ajoutés, $(grep -c . <<<"$RETRAITS") retirés)"
+if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
+
+# ---------- 2. Prévenir et sauvegarder ----------
+discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 2 minutes." $ORANGE
+if ! r list | grep -q "There are 0 of"; then
+  dire "Mise à jour du modpack ($VERSION) dans 2 minutes. Mettez-vous à l'abri !"; sleep 60
+  dire "Mise à jour dans 1 minute !"; sleep 50; dire "Mise à jour dans 10 secondes !"; sleep 10
+fi
+DEBUT=$(date +%s)
+docker exec mc-sauvegardes backup now >/dev/null 2>&1
+SAUV=$(find sauvegardes -name 'world-*.tar.gz' -newermt "@$DEBUT" -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+{ [ -n "$SAUV" ] && gzip -t "$SAUV" && tar tzf "$SAUV" | grep -q 'world/level.dat$'; } || { dire "Mise à jour annulée."; abandon "la sauvegarde a échoué."; }
+discord "💾 Sauvegarde faite : \`$(basename "$SAUV")\` ($(du -h "$SAUV" | cut -f1)). Fermeture du serveur."
+
+# ---------- 3. Fermer et remplacer ----------
+docker compose stop -t 180 mc >/dev/null 2>&1
+rm -rf "$AVANT"; mkdir -p "$AVANT"
+cp -a .env "$AVANT/env"; cp -a data/config data/kubejs data/world "$AVANT/"; mv data/mods "$AVANT/mods"
+cp -r "$NEUF/pack/mods" data/mods
+rm -rf data/kubejs; cp -r "$NEUF/pack/kubejs" data/kubejs; mkdir -p data/kubejs/server_scripts
+cp kubejs-reglages/*.js data/kubejs/server_scripts/ 2>/dev/null || echo "Attention : nos scripts (kubejs-reglages) ne sont pas copiés."
+# config : on enlève ce que l'ancien pack avait posé (sinon d'anciennes quêtes restent), on garde le reste (réglages créés par les mods)
+[ -f pack-config.txt ] && while IFS= read -r f; do [[ $f == config/* && $f != *..* ]] && rm -f "data/$f"; done < pack-config.txt
+cp -r "$NEUF/pack/config/." data/config/
+(cd "$NEUF/pack" && find config -type f) | sort > pack-config.neuf
+[ -f "$NEUF/pack/server-icon.png" ] && cp "$NEUF/pack/server-icon.png" data/
+ALERTES=$(reglages)
+chown -R 1000:1000 data/mods data/kubejs data/config
+env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"
+
+# ---------- 4. Relancer ----------
+docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
+if en_ligne; then
+  mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
+  discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT
+  [ -n "$NOTES$MODS" ] && discord "$PATCH"
+  exit 0
+fi
+discord "⚠️ Le serveur ne démarre pas avec la nouvelle version. Retour à la version d'avant…" $ORANGE
+docker logs --tail 400 mc > "$T/echec.log" 2>&1
+docker compose stop -t 60 mc >/dev/null 2>&1
+rm -rf data/mods data/config data/kubejs data/world pack-config.neuf
+mv "$AVANT/mods" "$AVANT/config" "$AVANT/kubejs" "$AVANT/world" data/; cp -a "$AVANT/env" .env; rm -rf "$NEUF"
+docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
+if en_ligne; then discord "↩️ **Mise à jour ratée, serveur rouvert en $VERSION_AVANT**. Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE
+else discord "🔴 **Mise à jour ratée et serveur toujours fermé.** Sauvegarde : \`$(basename "$SAUV")\`. Une intervention sur le VPS est nécessaire." $ROUGE; fi
+exit 1

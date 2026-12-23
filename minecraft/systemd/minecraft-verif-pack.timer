@@ -1,0 +1,8 @@
+[Unit]
+Description=Minecraft : vérifie toutes les heures les nouvelles versions de Palma sur CurseForge
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Unit=minecraft-planning@verif-pack.service
+[Install]
+WantedBy=timers.target

@@ -13,8 +13,14 @@ const pourMinecraft = cmd => /^(tellraw|title)\b/.test(cmd)
   ? cmd.replace(/[\u{10000}-\u{10FFFF}]/gu, '').replace(/[️‍⃣]/g, '').replace(/ {2,}/g, ' ')
   : cmd;
 
+// ---------- File d'attente RCON ----------
+// Le serveur mélange les réponses de commandes RCON simultanées : tout le bot passe par cette file, une commande à la fois.
+let fileRcon = Promise.resolve();
+const enFile = f => { const p = fileRcon.then(f); fileRcon = p.catch(() => {}); return p; };
+
 // ---------- RCON (une connexion par commande) ----------
-function rcon(cmd, delai = 5000) {
+const rcon = (cmd, delai) => enFile(() => rconDirect(cmd, delai));
+function rconDirect(cmd, delai = 5000) {
   cmd = pourMinecraft(cmd);
   return new Promise((resolve, reject) => {
     const s = net.connect(+RCON_PORT, RCON_HOST);
@@ -75,7 +81,8 @@ class RconPersistant {
     });
     return this.prete;
   }
-  async envoyer(cmd) {
+  envoyer(cmd) { return enFile(() => this.envoyerDirect(cmd)); }
+  async envoyerDirect(cmd) {
     cmd = pourMinecraft(cmd);
     await this.connecter();
     const id = this.id = this.id >= 2e9 ? 10 : this.id + 1;
@@ -300,7 +307,7 @@ function embedsAide() {
       .setDescription('`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
-        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
+        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
         { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · liste, ajouter, retirer\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' }),
   ];
 }
@@ -328,6 +335,8 @@ const commandes = [
   new SlashCommandBuilder().setName('joueurs').setDescription('Joueurs connectés'),
   new SlashCommandBuilder().setName('sauvegarde').setDescription('Lancer une sauvegarde maintenant'),
   new SlashCommandBuilder().setName('redemarrer').setDescription('Redémarrer le serveur (prévient les joueurs 30 s avant)'),
+  new SlashCommandBuilder().setName('maj').setDescription('Mettre à jour le modpack du serveur : sauvegarde, fermeture, mise à jour, réouverture')
+    .addStringOption(o => o.setName('lien').setDescription('Facultatif : lien du zip serveur (WeTransfer, GitHub). Sans lien : dernière version CurseForge').setRequired(false).setMaxLength(480)),
   new SlashCommandBuilder().setName('commande').setDescription('Exécuter une commande dans la console du serveur')
     .addStringOption(o => o.setName('texte').setDescription('ex. time set day').setRequired(true)),
   new SlashCommandBuilder().setName('whitelist').setDescription('Gérer la liste blanche')
@@ -352,7 +361,7 @@ const commandes = [
   new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs')
     .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft (vide = classement)')),
 ];
-const RESERVEES = ['sauvegarde', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
+const RESERVEES = ['sauvegarde', 'maj', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
 const nettoyer = t => t.replace(/[\r\n]+/g, ' ').trim();
 const taille = o => o >= 1073741824 ? `${(o / 1073741824).toFixed(1)} Go` : `${Math.round(o / 1048576)} Mo`;
 const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
@@ -389,6 +398,16 @@ async function executer(i) {
       await pause(10000);
       const r = await demanderAuVps('redemarrer');
       return i.editReply(r.ok ? '✅ Serveur redémarré. Il sera jouable dans 1 à 2 minutes.' : `❌ Échec du redémarrage : ${r.texte}`);
+    }
+
+    case 'maj': {
+      const lien = i.options.getString('lien')?.trim() || 'curseforge';
+      if (lien !== 'curseforge' && !/^https:\/\/\S+$/.test(lien)) return i.reply({ content: 'Il faut un lien https vers le zip serveur du pack.', flags: MessageFlags.Ephemeral });
+      const id = randomUUID(); // écrit puis renommé : le VPS ne lit jamais un fichier à moitié écrit
+      await fs.writeFile(`/demandes/${id}.tmp`, lien + '\n');
+      await fs.rename(`/demandes/${id}.tmp`, `/demandes/${id}.maj`);
+      console.log(`Mise à jour demandée par ${i.user.username} : ${lien}`);
+      return i.reply('🔄 Mise à jour lancée. Les étapes s\'affichent dans le salon du bot.');
     }
 
     case 'commande': {
@@ -501,18 +520,21 @@ async function executer(i) {
       await i.deferReply();
       const props = Object.fromEntries((await fs.readFile('/data/config/chunky/tasks/minecraft/overworld.properties', 'utf8').catch(() => ''))
         .split('\n').map(l => l.split('=')).filter(p => p.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
-      const journal = (await fs.readFile('/data/config/chunky/tasks.log', 'utf8').catch(() => '')).trim().split('\n').pop() ?? '';
-      const rayon = +props.radius || 3000;
-      const cote = 2 * Math.ceil(rayon / 16) + 1, total = props.shape === 'circle' ? Math.round(Math.PI * (cote / 2) ** 2) : cote * cote;
       let enCours = false, faits = +props.chunks || 0, eta = null, vitesse = null;
       try {
         const p = await rcon('chunky progress');
         const m = p.match(/Processed: (\d+) chunks \(([\d.]+)%\), ETA: ([\d:]+), Rate: ([\d.]+) cps/);
-        if (m) { enCours = true; faits = +m[1]; eta = m[3]; vitesse = +m[4]; }
+        if (m) { enCours = true; faits = +m[1]; eta = m[3]; vitesse = +m[4];
+          // Chunky n'écrit son fichier qu'à la pause ou à la fin : pendant la tâche, la zone vient de la sélection
+          const z = await rcon('chunky selection'), c = z.match(/Center: (-?[\d.]+), (-?[\d.]+)/), ra = z.match(/Radius: ([\d.]+)/), fo = z.match(/Shape: (\w+)/);
+          if (c && ra) Object.assign(props, { 'center-x': c[1], 'center-z': c[2], radius: ra[1], shape: fo?.[1] }); }
       } catch {}
       // Pas de tâche connue de Chunky : aucune pré-génération n'a été lancée sur ce monde
       if (!enCours && !props.radius) return i.editReply({ embeds: [new EmbedBuilder().setTitle('🗺️ Aucune pré-génération').setColor(0x99aab5).setDescription('La carte se génère au fur et à mesure de l\'exploration.')] });
-      const fini = /completed|finished/i.test(journal) || faits >= total;
+      const rayon = +props.radius || 0;
+      const cote = 2 * Math.ceil(rayon / 16) + 1, total = props.shape === 'circle' ? Math.round(Math.PI * (cote / 2) ** 2) : cote * cote;
+      const fini = !enCours && (props.cancelled === 'true' || faits >= total); // « cancelled » passe aussi à true quand la tâche est finie
+      if (fini) faits = total;
       const pct = Math.min(100, faits / total * 100);
       const barre = '🟩'.repeat(Math.round(pct / 10)) + '⬜'.repeat(10 - Math.round(pct / 10));
       const moyenne = (+props.time || 0) > 0 ? faits / (+props.time / 1000) : null;
