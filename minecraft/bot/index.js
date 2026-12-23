@@ -7,8 +7,9 @@ import { Historique } from './historique.js';
 import { demarrerPanel } from './panel.js';
 import { Monde } from './joueurs.js';
 import { phraseSuivante } from './statuts.js';
+import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
 
-const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'mc.gldigital.be', DISCORD_SALON_INFOS } = process.env;
+const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'palma.gldigital.be', DISCORD_SALON_INFOS } = process.env;
 const ETAT = '/etat/statut.json';
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -343,11 +344,11 @@ const AIDE = '/etat/aide.json';
 function embedsAide() {
   return [
     new EmbedBuilder().setColor(0x57f287).setTitle('📖 Commandes pour tout le monde')
-      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement des joueurs ; avec un pseudo, ses statistiques détaillées\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
+      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Un message écrit dans ce salon s\'affiche dans le chat du jeu, et le chat du jeu s\'affiche ici.'),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
         { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
-        { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · liste, ajouter, retirer\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' }),
+        { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · ajouter, retirer, voir la liste\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' }),
   ];
 }
 async function majAide(salon) {
@@ -375,31 +376,19 @@ const commandes = [
   new SlashCommandBuilder().setName('panel').setDescription('Lien du panel web : ton profil, les classements, le serveur'),
   new SlashCommandBuilder().setName('sauvegarde').setDescription('Lancer une sauvegarde maintenant'),
   new SlashCommandBuilder().setName('redemarrer').setDescription('Redémarrer le serveur (prévient les joueurs 30 s avant)'),
-  new SlashCommandBuilder().setName('maj').setDescription('Mettre à jour le modpack du serveur : sauvegarde, fermeture, mise à jour, réouverture')
-    .addStringOption(o => o.setName('lien').setDescription('Facultatif : lien du zip serveur (WeTransfer, GitHub). Sans lien : dernière version CurseForge').setRequired(false).setMaxLength(480)),
-  new SlashCommandBuilder().setName('commande').setDescription('Exécuter une commande dans la console du serveur')
-    .addStringOption(o => o.setName('texte').setDescription('ex. time set day').setRequired(true)),
-  new SlashCommandBuilder().setName('whitelist').setDescription('Gérer la liste blanche')
-    .addSubcommand(s => s.setName('liste').setDescription('Voir la liste blanche'))
-    .addSubcommand(s => s.setName('ajouter').setDescription('Ajouter un joueur').addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft').setRequired(true)))
-    .addSubcommand(s => s.setName('retirer').setDescription('Retirer un joueur').addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft').setRequired(true))),
-  new SlashCommandBuilder().setName('annonce').setDescription('Afficher une annonce en jeu (écran + chat)')
-    .addStringOption(o => o.setName('texte').setDescription('Texte de l\'annonce').setRequired(true).setMaxLength(200)),
-  new SlashCommandBuilder().setName('kick').setDescription('Expulser un joueur')
-    .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft').setRequired(true))
-    .addStringOption(o => o.setName('raison').setDescription('Raison affichée au joueur').setMaxLength(150)),
-  new SlashCommandBuilder().setName('ban').setDescription('Bannir un joueur')
-    .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft').setRequired(true))
-    .addStringOption(o => o.setName('raison').setDescription('Raison affichée au joueur').setMaxLength(150)),
-  new SlashCommandBuilder().setName('deban').setDescription('Lever le bannissement d\'un joueur')
-    .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft').setRequired(true)),
+  new SlashCommandBuilder().setName('maj').setDescription('Mettre à jour le modpack du serveur : sauvegarde, fermeture, mise à jour, réouverture'),
+  new SlashCommandBuilder().setName('commande').setDescription('Exécuter une commande dans la console du serveur'),
+  new SlashCommandBuilder().setName('whitelist').setDescription('Gérer la liste blanche'),
+  new SlashCommandBuilder().setName('annonce').setDescription('Afficher une annonce en jeu (écran + chat)'),
+  new SlashCommandBuilder().setName('kick').setDescription('Expulser un joueur'),
+  new SlashCommandBuilder().setName('ban').setDescription('Bannir un joueur'),
+  new SlashCommandBuilder().setName('deban').setDescription('Lever le bannissement d\'un joueur'),
   new SlashCommandBuilder().setName('sauvegardes').setDescription('Liste des sauvegardes disponibles'),
   new SlashCommandBuilder().setName('journal').setDescription('Dernières erreurs du serveur depuis son démarrage'),
   new SlashCommandBuilder().setName('performances').setDescription('TPS de chaque monde'),
   new SlashCommandBuilder().setName('meteo').setDescription('Météo et heure en jeu'),
   new SlashCommandBuilder().setName('chunky').setDescription('Avancement de la pré-génération de la carte'),
-  new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs')
-    .addStringOption(o => o.setName('pseudo').setDescription('Pseudo Minecraft (vide = classement)')),
+  new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs'),
 ];
 const RESERVEES = ['sauvegarde', 'maj', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
 const nettoyer = t => t.replace(/[\r\n]+/g, ' ').trim();
@@ -423,10 +412,21 @@ function noteAction(i) {
   }
 }
 
+// Listes de pseudos proposées dans les formulaires
+const fichierJson = async (f, d = []) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return d; } };
+const parNom = l => [...new Set(l.filter(n => PSEUDO.test(n)))].sort((x, y) => x.localeCompare(y));
+const SOURCES = {
+  // Discord attend la fenêtre en moins de 3 s
+  connectes: async () => { const l = await Promise.race([rcon('list uuids', 2000), pause(2200).then(() => { throw new Error('le serveur Minecraft ne répond pas.'); })]); return parNom(vraisNoms(l.match(/players online:?[ \t]*(.*)/)?.[1] ?? '')); },
+  connus: async () => parNom((await lireStats()).map(j => j.nom)),
+  bannis: async () => parNom((await fichierJson('/data/banned-players.json')).map(j => j.name)),
+  autorises: async () => parNom((await fichierJson('/data/whitelist.json')).map(j => j.name)),
+};
+const REFUS = { content: 'Commande réservée aux admins du serveur Minecraft.', flags: MessageFlags.Ephemeral };
+const estAdmin = i => i.memberPermissions?.has(ADMIN) || ADMINS.includes(i.user.id);
+
 async function executer(i) {
-  const admin = i.memberPermissions?.has(ADMIN) || ADMINS.includes(i.user.id);
-  if (RESERVEES.includes(i.commandName) && !admin)
-    return i.reply({ content: 'Commande réservée aux admins du serveur Minecraft.', flags: MessageFlags.Ephemeral });
+  if (RESERVEES.includes(i.commandName) && !estAdmin(i)) return i.reply(REFUS);
   const note = noteAction(i);
   if (note) await historique.noter(i.member?.displayName ?? i.user.username, i.via ?? 'Discord', note);
 
@@ -655,7 +655,7 @@ async function executer(i) {
       return i.reply({ embeds: [new EmbedBuilder().setTitle('🏆 Classement des joueurs').setColor(0xfee75c)
         .setDescription(lignes.join('\n'))
         .addFields({ name: '🏅 Records', value: records.join('\n') || '—' })
-        .setFooter({ text: `${pied.text} /stats pseudo pour le détail.` })] });
+        .setFooter({ text: `${pied.text} /stats, puis un joueur, pour le détail.` })] });
     }
 
     case 'performances': {
@@ -746,8 +746,8 @@ if (!DISCORD_TOKEN) {
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
     await majAide(salon).catch(e => console.log('Guide :', e.message));
     // Bio du bot. Un texte écrit à la main sur le portail Discord est laissé tel quel.
-    const BIO = `Le bot du serveur Minecraft Palma.\n\nServeur : ${ADRESSE}\nPanel : https://${ADRESSE}`, bio = (await c.application.fetch()).description ?? '';
-    if (bio !== BIO && (!bio || bio.startsWith('🌴 Panel du serveur'))) await c.application.edit({ description: BIO }).then(() => console.log('Bio mise à jour'), x => console.log('Bio :', x.message));
+    const BIO = `🌴 Le bot du serveur Minecraft Palma.\n\n🎮 Serveur : ${ADRESSE}\n🖥️ Panel : https://${ADRESSE}`, bio = (await c.application.fetch()).description ?? '';
+    if (bio !== BIO && (!bio || bio.startsWith('Le bot du serveur Minecraft Palma.\n\nServeur : '))) await c.application.edit({ description: BIO }).then(() => console.log('Bio mise à jour'), x => console.log('Bio :', x.message));
     // Statut : une phrase par minute, et une fois sur cinq le nombre de joueurs
     let tour = 0;
     const phrase = async () => {
@@ -773,9 +773,15 @@ if (!DISCORD_TOKEN) {
   });
 
   client.on(Events.InteractionCreate, async i => {
-    if (!i.isChatInputCommand()) return;
-    try { await executer(i); } catch (e) {
-      console.log(`/${i.commandName} :`, e);
+    const formulaire = i.isModalSubmit() && i.customId.startsWith('form:');
+    if (!i.isChatInputCommand() && !formulaire) return;
+    try {
+      if (formulaire) await executer(lire(i));
+      else if (!FORMULAIRES[i.commandName]) await executer(i);
+      else if (RESERVEES.includes(i.commandName) && !estAdmin(i)) await i.reply(REFUS);
+      else await ouvrir(i, SOURCES);
+    } catch (e) {
+      console.log(`/${i.commandName ?? i.customId} :`, e.message);
       const msg = { content: `❌ Erreur : ${e.message}`, flags: MessageFlags.Ephemeral };
       (i.deferred || i.replied ? i.followUp(msg) : i.reply(msg)).catch(() => {});
     }

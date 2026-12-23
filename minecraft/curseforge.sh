@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fonctions CurseForge partagées par maj-palma.sh et planning.sh (à inclure avec « . », depuis ~/minecraft).
-# API publique du site, sans clé (non documentée : si elle change, /maj lien:<lien> marche toujours).
+# API publique du site, sans clé (non documentée : si elle change, /maj avec un lien marche toujours).
 # Dans .env : CURSEFORGE_ID = numéro du projet Palma ; PACK_FICHIER = numéro du fichier installé (rempli tout seul).
 CF_API=https://www.curseforge.com/api/v1/mods
 CF_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"

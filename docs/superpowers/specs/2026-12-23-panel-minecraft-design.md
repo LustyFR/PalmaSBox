@@ -1,4 +1,4 @@
-# Panel web du serveur Minecraft Palma (mc.gldigital.be)
+# Panel web du serveur Minecraft Palma (palma.gldigital.be)
 
 **But** : suivre et gérer tout le serveur en ligne, y compris au téléphone. **Accès** : admins (Lusty et Nehtars, tout) et joueurs du Discord (lecture seule : leur profil, serveur, quêtes, classements ; demandé ensuite le 2026-12-23).
 

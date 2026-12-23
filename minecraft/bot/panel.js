@@ -1,4 +1,4 @@
-// Panel web (https://mc.gldigital.be), servi par le bot derrière Caddy. Connexion par compte Discord.
+// Panel web (https://palma.gldigital.be), servi par le bot derrière Caddy. Connexion par compte Discord.
 // Deux rôles : admin (liste ADMINS, tout) et joueur (membre du serveur Discord, lecture seule de ce qui n'est pas privé).
 import http from 'node:http';
 import fs from 'node:fs/promises';

@@ -171,7 +171,7 @@ const PAGES = {
       h('section', { class: 'mesures', 'aria-label': 'État du serveur' },
         mesure('Dernière sauvegarde', sv ? depuis(sv.date) : 'Aucune', sv ? `${taille(sv.taille)}, ${e.nbSauvegardes} gardée${e.nbSauvegardes > 1 ? 's' : ''}` : 'Aucune pour l\'instant'),
         mesure('Fluidité', tps == null ? 'Inconnue' : `${nb(tps, 1)} TPS`, tps == null ? 'Serveur injoignable' : tps >= 19 ? 'Parfait (20 au maximum)' : tps >= 15 ? 'Léger ralentissement' : 'Le serveur rame'),
-        !moi.admin ? mesure('Joueurs en ligne', `${n}/${e.max}`, 'mc.gldigital.be') : mesure('Mémoire du VPS', e.memTotale ? `${nb(e.memUtilisee, 1)} Go` : 'Inconnue', e.memTotale ? `sur ${nb(e.memTotale, 1)} Go` : ''),
+        !moi.admin ? mesure('Joueurs en ligne', `${n}/${e.max}`, location.host) : mesure('Mémoire du VPS', e.memTotale ? `${nb(e.memUtilisee, 1)} Go` : 'Inconnue', e.memTotale ? `sur ${nb(e.memTotale, 1)} Go` : ''),
         mesure('Modpack Palma', e.versions.pack ?? 'Inconnue', `Redémarrage auto à ${heure(e.redemarrage)}`)),
       h('div', { class: 'deux' },
         h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'En jeu'), h('a', { href: '#historique' }, 'Tout l\'historique')), fil(e.jeu, 'Rien pour l\'instant.')),

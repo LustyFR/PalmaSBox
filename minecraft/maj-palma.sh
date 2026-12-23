@@ -42,7 +42,7 @@ FICHIER=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main
 URL="$LIEN"; NOM=""
 if [ "$LIEN" = curseforge ]; then
   CF=$(env_lire CURSEFORGE_ID)
-  [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas encore relié à CurseForge. En attendant : \`/maj lien:<lien du zip serveur>\`."
+  [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas encore relié à CurseForge. En attendant : \`/maj\`, puis colle le lien du zip serveur dans le formulaire."
   VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard, ou donnez un lien."
   FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
   VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")

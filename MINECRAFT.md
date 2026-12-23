@@ -14,7 +14,7 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 
 | Quoi | Valeur |
 |---|---|
-| Adresse de jeu | **`mc.gldigital.be`** (25565/tcp, DNS A → 57.131.167.23) ; chat vocal 24454/udp (Simple Voice Chat) |
+| Adresse de jeu | **`palma.gldigital.be`** (25565/tcp, DNS A → 57.131.167.23 ; `www.palma` aussi, redirigé vers `palma` sur le web ; `mc.gldigital.be` abandonné et retiré du DNS le 2026-12-23) ; chat vocal 24454/udp (Simple Voice Chat) |
 | VPS | **VPS03** : OVH VPS-3, 6 vCore / 12 Go / 100 Go NVMe, Debian 13, ~10,40 € HT/mois |
 | SSH | `ssh vps03` (debian@57.131.167.23, hôte `vps-cfac0fe2`), **par clé uniquement** (`C:\Users\lusty\.ssh\vps03_ed25519`) |
 | Dossier serveur | `~/minecraft/` sur le VPS |
@@ -30,7 +30,7 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 | GeoNight__ | geonight. (217255439111290880) | joueur (pas sur le nouveau Discord au 2026-12-23) |
 | Aneyrah | | joueur |
 
-Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist ajouter`.
+Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist`.
 Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env` (Nehtars ; `/commande` sur Discord garde tous les droits).
 
 ### Discord
@@ -92,7 +92,7 @@ compléter à chaque nouvelle commande), annonces drôles d'arrivée, de départ
 
 ---
 
-### Panel web : https://mc.gldigital.be (depuis le 2026-12-23)
+### Panel web : https://palma.gldigital.be (depuis le 2026-12-23)
 Connexion par compte Discord, deux rôles recalculés à chaque requête : **admin** (`DISCORD_ADMINS` : Lusty et Nehtars, tout) et **joueur** (membre du serveur Discord, lecture seule).
 Un joueur voit l'état du serveur, son profil, les quêtes, les classements et les fiches des autres, mais jamais : actions, console, chat, historique des admins, sauvegardes en détail, ni la vie, position et inventaire des autres.
 Il lie son compte Minecraft en écrivant `!lier CODE` dans le chat du jeu (code donné par « Mon profil », 10 min, un seul usage). Tourne **dans `mc-bot`** (port 8090, jamais ouvert au public),
@@ -104,12 +104,13 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - `bot/joueurs.js` lit (sans écrire) les fichiers du monde : quêtes FTB (titres français du pack), succès, statistiques, position, inventaire, Palmes, âges et missions (`kubejs_persistent_data.nbt`). Minecraft les enregistre environ toutes les 5 min.
 - **Quêtes finies** : `palma_reglages.js` compare toutes les 2 s et écrit `[Quete] {équipe, quête, joueurs}` dans le journal ; le bot ajoute le titre et l'annonce sur Discord. En jeu, c'est le pack qui l'annonce depuis la 0.12.0 (`palma_ile.js`). Plus de 8 d'un coup = progression recopiée, pas d'annonce. Dans une équipe à plusieurs, tous les membres connectés sont cités.
 - Fiche du serveur dans le salon « annonces » (`DISCORD_SALON_INFOS`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.
+- **Formulaires** (`bot/formulaires.js`) : `/whitelist` `/annonce` `/commande` `/maj` `/kick` `/ban` `/deban` `/stats` ouvrent une fenêtre, avec des listes (joueurs connectés, connus, bannis ; 25 choix au plus chez Discord). Plus aucune option à taper. Les droits sont vérifiés à l'ouverture et à l'envoi.
 - Statut du bot : `bot/statuts.js`, 32 phrases, une par minute (nombre de joueurs une fois sur cinq, « Serveur fermé » si le jeu ne répond pas). Sa bio reçoit le lien du panel au démarrage s'il n'y est pas.
 - Lien avec Discord : `/panel` donne l'adresse ; les actions faites depuis le panel (whitelist, expulsion, bannissement, annonce, sauvegarde, redémarrage, message) sont publiées dans le salon. Les commandes de console ne vont que dans l'historique.
 - **Selon les mods du pack** : compétences (Puffish Skills), nutrition (Nutritional), palier Apotheosis, maisons (FTB Essentials), waystones, dernières morts (Graveless : le fichier reste même si la tombe a été vidée). Page **Monde** (admins) : zones FTB Chunks et chunks gardés chargés, waystones, colonies MineColonies. Page Commandes : Palmes, boutique, quête communautaire, remise à zéro des quêtes et des compétences (`/palma admin …`), muet (`/mute`).
 - **Commandes tapées en jeu par un op** : `palma_reglages.js` écrit `[Admin] pseudo /commande` dans le journal, visible dans l'historique (admins). Exclus : messages privés, `/home`, `/back`, `/tpa`, etc.
 - Projet CurseForge : `palma` (https://www.curseforge.com/minecraft/modpacks/palma), encore privé le 2026-12-23. Il faut son numéro (`CURSEFORGE_ID` dans `.env`) : la page et la recherche sont bloquées pour un robot, seule l'API par numéro répond depuis le VPS.
-- Secret Discord : `ssh -t vps03 ./minecraft/secret-panel.sh` (Lusty le tape). Redirection à déclarer chez Discord : `https://mc.gldigital.be/connexion/retour`.
+- Secret Discord : `ssh -t vps03 ./minecraft/secret-panel.sh` (Lusty le tape). Redirection à déclarer chez Discord : `https://palma.gldigital.be/connexion/retour`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 
 ## 4. Réglages du monde
@@ -183,7 +184,7 @@ ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compos
 Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484 », « Commandes enregistrées », « Guide mis à jour ».
 
 **Mettre à jour le pack** : `/maj` sur Discord prend la dernière version **CurseForge** (il lui faut un pack serveur avec « Server » dans le nom du fichier).
-Tant que CurseForge n'a pas validé Palma : `/maj lien:<lien>` (WeTransfer, GitHub ou `edge.forgecdn.net`, vers le zip **serveur** ou un transfert qui le contient).
+Tant que CurseForge n'a pas validé Palma : `/maj` avec un lien (WeTransfer, GitHub ou `edge.forgecdn.net`, vers le zip **serveur** ou un transfert qui le contient).
 **À faire à la validation** : `CURSEFORGE_ID=<numéro du projet>` dans `~/minecraft/.env` (« Project ID » sur la page CurseForge). Rien d'autre.
 Après chaque mise à jour, le **patch note** est publié tout seul : notes CurseForge des versions passées + mods ajoutés, mis à jour, retirés.
 `minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
@@ -212,7 +213,7 @@ Dans `~/archive-ftb-evolution-2/`, seulement sur ce VPS :
 - `complet-20261223.tar.gz` : monde, configs, bot et scripts, sans les mods. **Privée**, contient le mot de passe RCON.
 - `public/Palma-FTB-Evolution-2-20261223.zip` : monde seul, à ouvrir avec FTB Evolution 2 v1.13.1.
 
-Lien de téléchargement épinglé dans l'ancien salon : `mc-telechargement` (HTTPS sur `mc.gldigital.be`, chemin aléatoire dans `~/telechargement/.chemin`).
+Lien de téléchargement épinglé dans l'ancien salon : `mc-telechargement` (HTTPS sur `palma.gldigital.be`, chemin aléatoire dans `~/telechargement/.chemin`).
 Pour retirer ce lien : enlever le bloc `handle_path` de `~/telechargement/Caddyfile`. **Ne pas arrêter ce conteneur** : il sert aussi le panel web (section 3).
 L'ancienne doc complète est dans l'historique git (commit `cb72c4a`).
 

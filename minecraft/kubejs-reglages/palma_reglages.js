@@ -63,7 +63,7 @@
   function enTete(serveur, p, v, g, couleurG, n) {
     var haut = [['\n✦ ', 'gold'], ['Palma', 'yellow', true], [' ✦\n', 'gold']]
     if (g) haut.push([g.nom + '\n', couleurG])
-    var bas = [['\n' + n + '/' + serveur.getMaxPlayers(), 'green'], ['  •  ', 'dark_gray'], ['mc.gldigital.be', 'aqua'], ['\nDiscord : ', 'gray'], [DISCORD + '\n', 'blue']]
+    var bas = [['\n' + n + '/' + serveur.getMaxPlayers(), 'green'], ['  •  ', 'dark_gray'], ['palma.gldigital.be', 'aqua'], ['\nDiscord : ', 'gray'], [DISCORD + '\n', 'blue']]
     var cle = JSON.stringify([haut, bas])
     if (v.liste === cle) return
     envoyer(p, new PListe(texte(haut), texte(bas)))
