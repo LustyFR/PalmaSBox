@@ -17,7 +17,7 @@ services:
       USE_AIKAR_FLAGS: "true"
       # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)
       JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError"
-      MOTD: '§6§lPalma §8| §bmc.gldigital.be\n§7Neuf âges, une île'
+      MOTD: '§6§l✦ §e§lPalma §6§l✦ §8| §bmc.gldigital.be\n§aServeur public §8• §fSur whitelist §8• §dMC 1.21.1'
       DIFFICULTY: normal
       MAX_PLAYERS: "10"
       VIEW_DISTANCE: "8"

@@ -30,6 +30,7 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 | GeoNight__ | geonight. (217255439111290880) | joueur (pas sur le nouveau Discord au 2026-12-23) |
 | Aneyrah | | joueur |
 
+Le serveur est **public, sur whitelist** (décision de Lusty, 2026-12-23) : n'importe qui peut demander, un admin ajoute avec `/whitelist ajouter`.
 Whitelist active : `JOUEURS` dans `.env`. Op au démarrage : `ADMINS` dans `.env`.
 
 ### Discord
