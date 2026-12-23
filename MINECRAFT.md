@@ -107,6 +107,7 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
   - **annonces** `1585344152105918547` : fiche du serveur, mises à jour et patch notes, démarrages, arrêts, plantages, `/annonce`. Bot seulement.
   - **discussion-jeu** `1585283600994013194` : chat du jeu dans les deux sens, arrivées, départs, morts.
   - **succès** `1585344324231495701` : succès et quêtes. Bot seulement.
+  - Titres des succès en français : `traductions/generer.py` (relancé par `maj-palma.sh`) réunit nos traductions (`succes.txt`), l'officiel et celles des mods dans `bot-etat/succes-fr.json`. `generer.py -v` liste ceux qui manquent, `--jeu DIR` crée les fichiers à mettre dans le modpack des joueurs. En jeu, c'est le client qui traduit : le serveur n'y peut rien.
   - **commandes** `1585344347279327393` : guide épinglé, réponses, actions admin du panel, sauvegardes, étapes de `/maj`. Seul salon où les commandes marchent : ailleurs le bot refuse, et la permission est coupée dans les trois autres.
   - Bot : `DISCORD_SALON` (discussion) et `DISCORD_SALON_ANNONCE/_SUCCES/_COMMANDES` dans `docker-compose.yml`. Scripts : un webhook par salon dans `.env` (`DISCORD_WEBHOOK`, `DISCORD_WEBHOOK_ANNONCE`, `DISCORD_WEBHOOK_COMMANDES`).
 - Fiche du serveur dans « annonces » (`DISCORD_SALON_ANNONCE`) : un seul message, modifié chaque minute (`majInfos`), son numéro est dans `bot-etat/infos.json`. Supprimé sur Discord, il est recréé.

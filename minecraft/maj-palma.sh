@@ -131,6 +131,7 @@ cp -r "$NEUF/pack/config/." data/config/
 [ -f "$NEUF/pack/server-icon.png" ] && cp "$NEUF/pack/server-icon.png" data/
 ALERTES=$(reglages)
 chown -R 1000:1000 data/mods data/kubejs data/config
+timeout 120 python3 traductions/generer.py || echo "Attention : titres français des succès pas mis à jour."
 env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"
 
 # ---------- 4. Relancer ----------

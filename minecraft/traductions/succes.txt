@@ -1,0 +1,557 @@
+# Titres de succès sans français dans les mods. « Titre anglais|Titre français », rangés par mod. Lu par generer.py.
+## chiselsandbits
+Itty bitty bits|Tout petits bouts
+Row row row the boat|Vogue, vogue, petit bateau
+Chisels & Bits!|Chisels & Bits !
+Magnum opus|Chef-d'œuvre
+## mekanism
+Experimenting on Creepers|Expériences sur les creepers
+Mooshroom Recoloring|Recoloration de champimeuh
+Attempt at Pig Intelligence|Tentative de cochon intelligent
+Villager Electroshock Therapy?|Électrochocs pour villageois ?
+## integratedtunnels
+Omni Item Importing|Tout importer
+List-based Item Importing|Importer selon une liste
+Break Stone|Casser de la pierre
+Filter Item Storage if Day|Filtrer le stockage le jour
+Place Logs|Poser des bûches
+Filter Item Storage by Mod|Filtrer le stockage par mod
+Player Simulation|Simulation de joueur
+Click with a Diamond Sword|Cliquer avec une épée en diamant
+Omni Item Dropping|Tout jeter
+Limited Item Exporting|Export d'objets limité
+Export Enchantable Items|Exporter les objets enchantables
+Advanced Item Importing|Import d'objets avancé
+Advanced Item Exporting|Export d'objets avancé
+Limited Item Pickup|Ramassage d'objets limité
+Advanced Item World Importing|Import avancé d'objets du monde
+Advanced Item World Exporting|Export avancé d'objets dans le monde
+Advanced Block World Exporting|Export avancé de blocs dans le monde
+Advanced Block World Importing|Import avancé de blocs du monde
+Energy Interfacing|Interface d'énergie
+Fluid Interfacing|Interface de fluides
+Item Interfacing|Interface d'objets
+## twilightforest
+Apparel Oft Proclaims the Man|L'habit fait souvent le moine
+A Step too Far|Un pas de trop
+CHICKEN JERKEY!|POULET SÉCHÉ !
+Around the Forest in 80 Days|Le tour de la forêt en 80 jours
+Full Mettle Alchemist|Full Mettle Alchemist
+## undergarden
+Party Pooper|Rabat-joie
+The Plague Upon the Land|La peste sur ces terres
+I <3 Infusing|J'<3 infuser
+A Much Needed Antidote|Un antidote bien nécessaire
+Meeting the Locals|Rencontre avec les habitants
+Into the Depths|Dans les profondeurs
+One of Us|L'un des nôtres
+## dungeons_arise
+Three Little Birds|Trois petits oiseaux
+What Happens in Las Vegas...|Ce qui se passe à Las Vegas...
+Rusted Root|Racine rouillée
+Iron Maiden|La Vierge de fer
+The Imperial March|La Marche impériale
+Ghost Riders In The Sky|Cavaliers fantômes dans le ciel
+People Are Strange|Les gens sont étranges
+You Are A Pirate|Tu es un pirate
+All Along The Watchtower|Tout le long de la tour de guet
+Scary Monsters And Super Creeps|Monstres effrayants et supers affreux
+Distant Dreamer|Rêveur lointain
+Sympathy For The Devil|Sympathie pour le diable
+The Lighthouse|Le phare
+Welcome To The Machine|Bienvenue dans la machine
+Feed The Machine|Nourris la machine
+Renai Circulation|Renai Circulation
+Enter Sandman|Le marchand de sable est passé
+Guns and Roses|Des armes et des roses
+Jaws|Les Dents de la mer
+Smoke On The Water|De la fumée sur l'eau
+## quark
+TATAMI GAESHI!|TATAMI GAESHI !
+Crabtured|Crabpturé
+## mutantmonsters
+Burn Zombie Burn|Brûle, zombie, brûle
+Frosty the Snow Golem|Frosty le golem de neige
+Gunpowder, spice...|De la poudre, des épices...
+Hulk Smash!|Hulk tout casser !
+No Bones About It|Tomber sur un os
+Mutant Monsters|Monstres mutants
+Spider-Pig, Spider-Pig...|Spider-Cochon, Spider-Cochon...
+You da Bomby|C'est toi la bombe
+## ars_nouveau
+What if...|Et si...
+A Source Sprinkler|Un arroseur de Source
+Fighting for Equality|Lutter pour l'égalité
+The Heretic Goo|La substance hérétique
+Gas Transport|Transport de gaz
+Energy Transport|Transport d'énergie
+Trash Lover|Ami des ordures
+Fluid Transport|Transport de fluides
+What is the Wixie cooking?|Que mijote la Wixie ?
+Wixie Mixie|Wixie la mixeuse
+Cut it Wixie, cut it!|Coupe, Wixie, coupe !
+It's also thanks to my two degrees...|C'est aussi grâce à mes deux diplômes...
+Master of Air|Maître de l'Air
+Your portable arsenal|Ton arsenal portatif
+Never ask a mage what's in their bag|Ne demande jamais à un mage ce qu'il a dans son sac
+Master of Earth|Maître de la Terre
+Filled with tears of Nostalgia|Rempli de larmes de nostalgie
+They call me Firenando Mc Cannon|On m'appelle Firenando Mc Cannon
+Master of Fire|Maître du Feu
+The way of Air|La voie de l'Air
+The way of Earth|La voie de la Terre
+The way of Fire|La voie du Feu
+The way of Water|La voie de l'Eau
+Elemental Maestro|Maestro des éléments
+Feeling like a Prism|Dans la peau d'un prisme
+A corrupted summoning|Une invocation corrompue
+Not a Manatee|Pas un lamantin
+A Blooming Death|Une mort en fleurs
+Your personal submarine|Ton sous-marin personnel
+The Harbinger|Le Messager
+It's Striding Time|En avant, marche !
+Master of Water|Maître de l'Eau
+You're Grounded|Cloué au sol
+## cataclysm
+Why in the Sky?|Pourquoi dans le ciel ?
+Out-of-Place|Pas à sa place
+A Massive Arena|Une arène gigantesque
+Desert Pyramid Revamped|La pyramide du désert, version améliorée
+Jail of Cold|La prison de glace
+Another Stronghold?!|Encore une forteresse ?!
+Where the Monstrous be Forged|Là où se forge le monstrueux
+Sunken in the Sea|Englouti par la mer
+The Cataclysmfarer|Le Vainqueur du Cataclysme
+Not so Shrimple Now|Fini de faire la crevette
+Palette Swap|Changement de palette
+Wasn't that a Shulker?|Ce n'était pas un shulker ?
+The Thing of Ancient Civilization|La chose d'une civilisation antique
+The Extinguished Fire|Le feu éteint
+A Multidimensional Predator|Un prédateur multidimensionnel
+Crusade Against Curse|Croisade contre la malédiction
+The Broken Nether's Warmachine|La machine de guerre brisée du Nether
+Death Finds a Way|La mort trouve toujours un chemin
+Imperfect thing|Une chose imparfaite
+The Calm after the Storm|Le calme après la tempête
+## repurposed_structures
+Civilization from the Beyond|Une civilisation de l'au-delà
+Bastions, Evil, and Bones...|Des bastions, le mal et des os...
+Blazing Cities|Cités ardentes
+Skyward Cities|Cités vers le ciel
+Decaying Glory|Gloire en ruine
+Having a Hobbit Time!|La vie de Hobbit !
+Lavish Livings|La vie de château
+Toiling in the Mines|Dur labeur à la mine
+Tributes and Sacrifices|Tributs et sacrifices
+Territory Control|Contrôle du territoire
+Raider of the Tombs|Pilleur de tombes
+The Useless Portal|Le portail inutile
+Remains of the Past|Vestiges du passé
+Interdimensional Pirates|Pirates interdimensionnels
+Following the Eyes|Suis les yeux
+Unanswered Prayers|Prières sans réponse
+Sprawling Civilizations|Civilisations tentaculaires
+Hexes and Curses|Sorts et malédictions
+## constructionstick
+Sticky Situation|Ça colle !
+Angel Stick Template|Modèle de bâton d'ange
+Battery Template|Modèle de batterie
+Destruction Stick Template|Modèle de bâton de destruction
+Replacement Stick Template|Modèle de bâton de remplacement
+Unbreakable Template|Modèle incassable
+## evilcraft
+Cannibal|Cannibale
+Eternal Closure|Fermeture éternelle
+Master Distorter|Maître distordeur
+Player Distorter|Distordeur de joueurs
+Power Crafting|Fabrication de puissance
+First Age|Premier Âge
+Second Age|Deuxième Âge
+Mob Chef|Cuisinier de monstres
+A True Source of Evil|Une vraie source du mal
+Learn to Fart|Apprendre à péter
+Player Devastator|Dévastateur de joueurs
+## apothic_spawners
+Captured!|Capturé !
+Unchecked Spawning|Apparition sans limite
+Who Needs Darkness?|Qui a besoin de l'obscurité ?
+Time-Warped Spawner|Générateur hors du temps
+I Am The Fast|Je suis la vitesse
+Just a Few Tweaks...|Juste quelques réglages...
+Creating a Horde|Créer une horde
+Brain Drain|Fuite des cerveaux
+Far from the Fight|Loin du combat
+Factory-Ready|Prêt pour l'usine
+Adding a Switch|Ajouter un interrupteur
+Apothic Spawners|Générateurs apothiques
+Look at the Size of His Spawner!|Regardez la taille de son générateur !
+Mobs for Miles|Des monstres à perte de vue
+The Ultimate Spawner|Le générateur ultime
+## ars_additions
+How does this still work?|Comment ça marche encore ?
+Ancient Gateway|Passage ancien
+## aether
+Tending The Garden|Entretenir le jardin
+Get Off My Lawn!|Hors de ma pelouse !
+Ice Bucket Armor|Armure seau d'eau glacée
+## immersiveengineering
+X Marks the Spot|La croix marque l'endroit
+Fashion Spree|Folie de la mode
+Alien Greenhouse|Serre extraterrestre
+Uncomfortable Shortcut|Raccourci inconfortable
+Holding Back|Se retenir
+Going Down|Ça descend
+Moving Out|Déménagement
+Colour-coded!|Un code couleur !
+Oiled Up and Ready to Go|Huilé et prêt à partir
+Don't Drink This...|Ne bois pas ça...
+Superior Weaponry|Armement supérieur
+Immersive Engineering|Immersive Engineering
+Concentrated Carbon|Carbone concentré
+Inverted Motor|Moteur inversé
+ACHTUNG! ACHTUNG!|ACHTUNG ! ACHTUNG !
+Fried Bird|Oiseau frit
+Alert!|Alerte !
+Fellow Engineers|Confrères ingénieurs
+Modern Materials|Matériaux modernes
+Decorative and Sturdy|Décoratif et solide
+What Happens to Snitches...|Ce qui arrive aux balances...
+Moonshine!|De la gnôle !
+Industrial Potionmaking|Potions industrielles
+Chemical Processing|Traitement chimique
+Can it Make Nutmilk?|Ça fait du lait de noix ?
+Water Tower|Château d'eau
+Portable Particle Supply|Réserve de particules portative
+1.21 Gigawatts!|1,21 gigowatts !
+Booker, Catch!|Booker, attrape !
+The Spengler & Stantz Special|La spéciale Spengler & Stantz
+Treecapitation|Décapitarbre
+## botania
+King|Roi
+## mvs
+Holy moly|Sacrebleu
+Sea-ing is believing|Il faut le voir pour l'eau croire
+Moog's Voyager Structures|Moog's Voyager Structures
+Well-travelled|Grand voyageur
+What the duck|Un drôle de canard
+Head in the clouds|La tête dans les nuages
+Map quest|La quête des cartes
+## integrateddynamics
+Redstone Capturing|Capture de redstone
+Redstone Transmission|Transmission de redstone
+Redstone Observement|Observation de redstone
+Redstone Reading|Lecture de redstone
+Machine Reading|Lecture de machine
+Block Reading|Lecture de bloc
+Inventory Reading|Lecture d'inventaire
+Value Displaying|Affichage de valeur
+Creeper Taming|Dressage de creeper
+Smart Pressure Plate|Plaque de pression intelligente
+Recursive Recursion|Récursion récursive
+Sponge Step Sound|Bruit de pas sur éponge
+Tools for Obsidian?|Des outils pour l'obsidienne ?
+Item Origin Identification|Identification de l'origine des objets
+What Would I Be Looking At?|Qu'est-ce que je regarde ?
+Logical List Building|Construction logique de liste
+Arithmetic Addition|Addition arithmétique
+Logic Programming|Programmation logique
+Constant Definition|Définition de constante
+Dynamic Additions|Additions dynamiques
+Dynamic List Filtering|Filtrage dynamique de liste
+Variable Delaying|Retard de variable
+State Latching|Verrouillage d'état
+State Toggling|Bascule d'état
+Lectern NBT Book|Livre du pupitre en NBT
+Lectern NBT Book Name|Nom du livre du pupitre en NBT
+Lectern NBT|NBT du pupitre
+Expressive Custom Operators|Opérateurs personnalisés expressifs
+Leveraged Expressivity|Expressivité décuplée
+Expressive Operator Nesting|Opérateurs imbriqués
+Recipe Reading|Lecture de recette
+Recipe Lookup|Recherche de recette
+Recipe Creation|Création de recette
+Drying like a boss|Sécher comme un chef
+Meneglin Discovery|Découverte de Meneglin
+Menril Production|Production de menril
+Squeezing like a boss|Presser comme un chef
+Variable Materialization|Matérialisation de variable
+Variable Proxying|Variable par procuration
+Variable Output Transformation|Transformation de variable en sortie
+Variables, For Values|Des variables, pour les valeurs
+Networks, for logic|Des réseaux, pour la logique
+Menril Wrenching|La clé en menril
+Variable Input Transformation|Transformation de variable en entrée
+Cables, for logic|Des câbles, pour la logique
+## integratedterminals
+Storage from the End|Stockage venu de l'End
+GUI Simulator 9000|Simulateur d'interface 9000
+The Glass of Illumination|Le verre d'illumination
+The creation of the Storage Terminal|La création du terminal de stockage
+Dynamic Storage Terminal Filtering|Filtrage dynamique du terminal de stockage
+## doggytalents
+A Full Recovery!|Guérison complète !
+The Best Dog-tor!|Le meilleur dog-teur !
+Don't worry! It's Sterile.|Pas d'inquiétude, c'est stérile.
+## integratedcrafting
+Crafting² Interface|Interface de fabrication²
+Crafting to the Fourth|Fabrication puissance quatre
+Crafting³ Interface|Interface de fabrication³
+Auto-Planking|Planches automatiques
+Effective Auto-Planking|Planches automatiques efficaces
+Crafting² Writer|Éditeur de fabrication²
+## apotheosis
+Finish your Ascent|Termine ton Ascension
+Leave the Frontier|Quitte la Frontière
+At the Pinnacle|À l'Apogée
+Supremacy!|Suprématie !
+Reach the Summit|Atteins le Sommet
+World Tier: Ascent|Palier du monde : Ascension
+World Tier: Frontier|Palier du monde : Frontière
+World Tier: Haven|Palier du monde : Refuge
+World Tier: Pinnacle|Palier du monde : Apogée
+World Tier: Summit|Palier du monde : Sommet
+## betterdungeons
+Professional Dungeoneer|Pro des donjons
+A Bone to Pick|Un os à ronger
+Quite the Renovation|Sacrée rénovation
+A Special Addition|Un ajout spécial
+Cobweb Entanglement|Pris dans la toile
+When in Rome|À Rome, fais comme les Romains
+## mes
+Ship shape|Navire en ordre
+Barking up the right tree|Sur la bonne piste
+Phantom menace|La menace fantôme
+End-to-end|D'un bout à l'autre de l'End
+Loot and behold|Butin en vue
+Crash course|Cours de crash accéléré
+Moog's End Structures|Moog's End Structures
+## ad_astra
+Astronaut|Astronaute
+Carbon Footprint|Empreinte carbone
+Ice Ice Baby|Ice Ice Baby
+Cold Stuff|C'est du froid
+DJ|DJ
+Doom Slayer|Doom Slayer
+Electric Boogaloo|Boogie électrique
+Make Newton Proud|Newton serait fier
+Not FDA Approved|Non approuvé par les autorités sanitaires
+Ocean Cleanup|Nettoyage de l'océan
+Take a Deep Breath|Respire un grand coup
+Rocket Man|L'homme-fusée
+Rocket Science|La science des fusées
+New Whip|Nouvelle bagnole
+Smart Blasting|Fonte intelligente
+Green Energy|Énergie verte
+New Phone, Who Dis?|Nouveau téléphone, c'est qui ?
+Under Pressure|Sous pression
+Unconventional Flight|Vol peu conventionnel
+Interstellar|Interstellaire
+## railcraft
+Rolling Through|Ça roule
+Opportune Kaboom|Boum bienvenu
+Coke Head|Accro au coke
+Intractable Energy|Énergie indomptable
+Fired up Carts|Wagonnets enflammés
+## supplementaries
+Up up and away|Plus haut, toujours plus haut
+This Must be a Sign!|Ça doit être un signe !
+Angry Birds|Angry Birds
+## artifacts
+Adventurous Eater|Mangeur aventureux
+## littlejoys
+Conveniently Marked|Bien indiqué
+No Littering|Rien par terre
+Not a Fish|Pas un poisson
+Strike Gold|Le bon filon
+## geneticsresequenced
+La Grand Mort|La Grande Mort
+B Positive!|B positif !
+Cells at Work|Les cellules au travail
+In-Gene-ius!|In-gène-ieux !
+DNA Decryptor|Décrypteur d'ADN
+DNA Extractor|Extracteur d'ADN
+Boo!|Bouh !
+The PathOwOgen|Le pathOwOgène
+To Infinity and Beyond!|Vers l'infini et au-delà !
+What Are Midichlorians?|C'est quoi, les midi-chloriens ?
+Level 5 Non-Milk Substance|Substance non laitière de niveau 5
+Plasmid Infuser|Infuseur de plasmides
+Plasmid Injector|Injecteur de plasmides
+Genetics: Resequenced|Genetics: Resequenced
+You'll Feel a Small Prick|Ça va piquer un peu
+Me and the Boys|Moi et les potes
+## pneumaticcraft
+This is the Best Bit|C'est la meilleure mèche
+Now The Fun Starts|C'est là qu'on s'amuse
+Clever Little Helper|Petit assistant malin
+Don't Feel Like Waiting|Pas envie d'attendre
+Not For Drinking|Ne pas boire
+And You're Done|Et voilà, c'est fini
+Won't Know What Hit 'em|Ils ne verront rien venir
+The First Explosion (of many?)|La première explosion (d'une longue série ?)
+Coding 101|Le code pour débutants
+Smart Configuration|Configuration intelligente
+Who put that there?|Qui a mis ça là ?
+Balanced Crafting System|Système de fabrication équilibré
+Software Engineer|Ingénieur logiciel
+Say Hello to my Little Friend|Dis bonjour à mon petit copain
+Don't Spill It On Your Shirt!|N'en mets pas sur ta chemise !
+Production Line!|Chaîne de production !
+Smart Storage|Stockage intelligent
+Still Doesn't Do Much By Itself|Toujours pas très utile tout seul
+Let's Torque About Tools|Parlons couple et outils
+FE/RF/µI/CF|FE/RF/µI/CF
+Building up the Pressure!|La pression monte !
+Drone In A Box|Un drone dans une boîte
+Not a Jigsaw|Pas un simple puzzle
+Doesn't Do Much By Itself|Pas très utile tout seul
+Tiering It Up|Un niveau au-dessus
+Better Than Villagers|Mieux que les villageois
+You spin me right round|Tu me fais tourner la tête
+Born Slippy|Né glissant
+Don't Forget Your Sunglasses!|N'oublie pas tes lunettes de soleil !
+Up And Away!|Et c'est l'envol !
+Compressed Iron Man|Iron Man compressé
+Digging with Jack|Creuser au marteau-piqueur
+Less Bad for the Environment|Moins mauvais pour l'environnement
+Plastic Fantastic|Fantastique plastique
+Totally Tubular Transfer|Transfert carrément tubulaire
+Black Gold|L'or noir
+Try saying that three times fast|Essaie de le dire trois fois très vite
+Feeling Cultured|Quelle culture !
+'Cause you're hot then you're cold|Tu souffles le chaud et le froid
+Plausible Deniability|Déni plausible
+A Little Refinement|Un peu de raffinement
+Interdimensional Convenience|Confort interdimensionnel
+Is it a Liquid? Is it a Gas?|C'est un liquide ? C'est un gaz ?
+Better Than Coal|Mieux que le charbon
+You Vandal!|Espèce de vandale !
+Better Than Signs|Mieux que les panneaux
+## eternalnether
+To Wither Or Not To Wither|Wither ou ne pas Wither
+The Warping Citadel|La citadelle biscornue
+Hotter Tourist Destinations|Des destinations encore plus chaudes
+Mind Your Manors|Un peu de bonnes manoirs
+Saving Private Swine|Il faut sauver le soldat cochon
+Dark Horse|Cheval noir
+Eternal Nether|Nether éternel
+A Little Off The Top|Un peu plus court sur le dessus
+## nutritional
+Healthy Lifestyle|Vie saine
+Got Milk?|T'as du lait ?
+A Fruity Snack|Un en-cas fruité
+Daily Bread|Le pain quotidien
+Protein-Packed|Plein de protéines
+Eat Your Veggies|Mange tes légumes
+Gourmand|Gourmand
+Well Fed|Bien nourri
+Varied Diet|Alimentation variée
+## naturesaura
+Striding in Style|Marcher avec style
+Depth Stranding|Échoué dans les profondeurs
+Breathe Through, Breathe Deep|Respire, respire à fond
+Spooky Scary Skeletons|Squelettes à faire peur
+Plop Plop Placement|Placement plop plop
+Ca-ching|Tching-tching
+## actuallyadditions
+Cool Generator|Générateur au charbon cool
+Addiction in Cups|Une dépendance en tasse
+Doublin' Up!|On double !
+Double Doublin' Up!|On double le double !
+Infusion Altar|Autel d'infusion
+Zoom, Zoom, CF!|Zoum, zoum, CF !
+Show Your Face|Montre-toi
+Relayed, Not Delayed|Relayé, pas retardé
+Energetic Expansion|Expansion énergétique
+Mad With Power|Ivre de puissance
+Conducting Information|Conducteur d'informations
+Munchdew?|Croque-feuilles ?
+Zoom, Zoom, Fluids!|Zoum, zoum, les fluides !
+Zoom, Zoom, Items!|Zoum, zoum, les objets !
+Bzzzzrrrrt|Bzzzzrrrrt
+Crystal Clear|Clair comme du cristal
+Makes You Addicted|Ça rend accro
+Knowledge Bringer!|Porteur de savoir !
+## betterdeserttemples
+Eternal Slumber|Sommeil éternel
+An Ancient Tomb|Un tombeau antique
+## the_bumblezone
+The Bee Warrior Rises!|Le guerrier abeille se lève !
+Regal Friends Till The Very End!|Amis royaux jusqu'au bout !
+Bee Collector|Collectionneur d'abeilles
+A Shiny Found!|Un shiny trouvé !
+Beeography|Abeillographie
+Magic the Candling|Magic : l'assemblée des bougies
+Over the Rainbow!|Par-delà l'arc-en-ciel !
+Activated my trap candle!|J'active ma bougie piège !
+Choosing Wisely|Bien choisir
+Fashion Fad!|Le dernier cri !
+Rainbow Curtains!!!|Des rideaux arc-en-ciel !!!
+Sky Smackdown|Raclée céleste
+A Dirty Return|Un retour bien sale
+Speedy Buzzy Bees!|Des abeilles à toute vitesse !
+Brewing Danger|Danger en préparation
+Concentrated Toxins|Toxines concentrées
+Cheating Chances!|Forcer la chance !
+A Stingy Delicacy|Un mets piquant
+Winning Favors|S'attirer des faveurs
+Hope, Love, Dreams, and BEES!!!|De l'espoir, de l'amour, des rêves et des ABEILLES !!!
+Peace and Love|Paix et amour
+Reality Glitch|Bug dans la réalité
+The All-Seeing|Celui qui voit tout
+Blessings of Life|Bénédictions de la vie
+Solar Powered|À l'énergie solaire
+Unstoppable Anger|Colère inarrêtable
+Gaining Royal Powers|Des pouvoirs royaux
+Masterful Collector|Maître collectionneur
+Grand Hive Defender|Grand défenseur de la ruche
+The Honey Is Alive!|Le miel est vivant !
+Gotta Hive a Dance!|Tous à la ruche, on danse !
+Floral Sharing|Partage floral
+WHAT DOES IT MEAN?!|QU'EST-CE QUE ÇA VEUT DIRE ?!
+Personal Guardian|Gardien personnel
+Sightbee-er|Tourisme abeille
+Lost in the Cells|Perdu dans les alvéoles
+The Gardener and the Bees|Le jardinier et les abeilles
+Ancient Origins|Origines anciennes
+Royal Presence|En présence royale
+Journey's End|La fin du voyage
+The Queen's Desire|Le désir de la reine
+## beautify
+Blinded by the lights|Aveuglé par la lumière
+No shelf organization|Aucun rangement
+Wicked!|Mortel !
+Left hanging|Laissé en suspens
+Lit!|Allumé !
+Could you knot?|Un nœud, ça te dit ?
+## create_enchantment_industry
+Thousandfold Everchant|Mille fois enchanté
+## mahoutsukai
+BEEEEEEEEEEEEEAM|RAYOOOOOOOOOOON
+How many breads have you eaten in your life?|Combien de pains as-tu mangés dans ta vie ?
+In the court of the Crimson King...|À la cour du Roi cramoisi...
+Young Warlock...|Jeune sorcier...
+Thou art more near thy death than I am|Tu es plus près de ta mort que moi
+People Die if They are Killed|Les gens meurent quand on les tue
+Worms and Voodoo|Vers et vaudou
+I reject my humanity!|Je renonce à mon humanité !
+Demon King of the Sixth Heaven|Roi-démon du Sixième Ciel
+I Didn't Want to Get Hurt, so I Maxed Out My Defense|Je ne voulais pas avoir mal, alors j'ai mis toute ma défense au maximum
+Secret Calibur|Calibur secrète
+## minecraft
+Cybernetics!|Cybernétique !
+Nuclear Power|Énergie nucléaire
+## farmersdelight
+Master Chef|Grand chef
+## minecolonies
+Village|Village
+## lootr
+Delightful Decade|Une dizaine délicieuse
+I was framed!|Un coup monté !
+Close Quarters|À l'étroit
+Half-Century|Demi-siècle
+Brush It Off|Un coup de pinceau
+That Was 90% Gravity|C'était 90 % de gravité
+Emergency Escape Hatch!|Trappe de secours !
+Woe to the Pot|Malheur au pot
+Surprise!|Surprise !

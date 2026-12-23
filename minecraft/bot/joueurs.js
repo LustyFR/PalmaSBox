@@ -131,13 +131,13 @@ export class Monde {
     const colonies = (await this.nbt('data/minecolonies_colony_manager.dat')).data?.minecolonies?.colonies ?? [];
     return { zones: zones.sort((a, b) => b.n - a.n), waystones: (await this.waystones()).sort((a, b) => !a.nom - !b.nom || a.nom.localeCompare(b.nom)), colonies: colonies.map(c => ({ nom: c.name ?? 'Colonie', pos: Array.isArray(c.center) ? c.center : null })) };
   }
-  async succes(uuid, progres = []) {
+  async succes(uuid, progres = [], ids = {}) { // ids : titres français par identifiant
     const l = [];
     for (const [id, a] of Object.entries(await this.json(`${this.monde}/advancements/${uuid}.json`, {}))) {
       const c = Object.entries(a?.criteria ?? {}); if (!a?.done || /recipe/i.test(id) || c.every(([k]) => k === 'has_the_recipe')) continue;
       const t = Math.max(...c.map(([, d]) => new Date(d.replace(/^(\S+) (\S+) ([+-]\d\d)(\d\d)$/, '$1T$2$3:$4')).getTime()));
       const cache = progres.filter(p => Math.abs(p.t - t) < 2500); // le journal donne le vrai titre affiché en jeu
-      l.push({ mod: id.split(':')[0], id, t, nom: cache.length === 1 ? cache[0].texte : joli(id.replace(/\/root$/, ' (début)')) });
+      l.push({ mod: id.split(':')[0], id, t, nom: Object.hasOwn(ids, id) ? ids[id] : cache.length === 1 ? cache[0].texte : joli(id.replace(/\/root$/, ' (début)')) });
     }
     return l.sort((a, b) => b.t - a.t);
   }
@@ -158,7 +158,7 @@ export class Monde {
     const pj = palma.j?.[uuid], missions = l => (l ?? []).map(x => ({ nom: joli(x.i), fait: x.f, but: x.q, prix: x.p }));
     return { uuid, nom, enLigne: enLigne.includes(nom), equipe: equipe && { nom: equipe.nom, membres: equipe.membres.map(m => m.nom) }, etat,
       palma: pj ? { solde: pj.solde, age: pj.age, nomAge: livre.chapitres.find(c => c.ordre === pj.age)?.nom ?? null, jour: missions(pj.jour?.l), semaine: missions(pj.sem?.l) } : null,
-      competences: await this.competences(uuid), quetes: await this.progression(equipe?.id ?? uuid), succes: await this.succes(uuid, evts.filter(e => e.type === 'progres')), stats: stats.stats ?? {},
+      competences: await this.competences(uuid), quetes: await this.progression(equipe?.id ?? uuid), succes: await this.succes(uuid, evts.filter(e => e.type === 'progres'), (await historique.titresSucces()).ids), stats: stats.stats ?? {},
       sessions: historique.sessions(nom, enLigne).slice(-20).reverse(), morts: evts.filter(e => e.type === 'mort').slice(-30).reverse(), presences: historique.presences(14, Date.now(), enLigne).jours.map(j => ({ jour: j.jour, joueurs: j.joueurs[nom] ? { [nom]: j.joueurs[nom] } : {} })) };
   }
 }

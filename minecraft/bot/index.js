@@ -130,7 +130,7 @@ const PHRASES_AUTRE = ['{n} est mort. Personne ne sait vraiment comment. 🤷', 
 const PALIERS = { 1: 'Première mort pour {n}, bienvenue au club. 🎉', 10: '10 morts pour {n} ! Le respawn le connaît par cœur.', 25: '25 morts pour {n}. On commence à se poser des questions.', 50: '50 morts pour {n} ! Médaille d\'or du respawn. 🥇', 100: '100 morts pour {n}. Légendaire. 👑' };
 // Arrivées et départs : « + Pseudo » en vert, « − Pseudo » en rouge (émojis de l'application, créés au premier démarrage)
 const SIGNES = { arrivee: '**+**', depart: '**−**' };
-const direPresence = (signe, nom) => salonDiscord?.send({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }).catch(() => {});
+const direPresence = (signe, nom) => poster('discussion', () => ({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }));
 async function chargerSignes(application) {
   const la = await application.emojis.fetch();
   for (const nom of Object.keys(SIGNES)) SIGNES[nom] = String(la.find(e => e.name === nom) ?? await application.emojis.create({ name: nom, attachment: `${import.meta.dirname}/public/${nom}.png` }));
@@ -138,8 +138,13 @@ async function chargerSignes(application) {
 let enLignePrecedent = null;
 // Un salon par sujet : discussion (chat, arrivées, morts), annonce, succes, commandes
 const salons = {};
+let enAttente = []; // messages prêts avant que Discord soit connecté (démarrage du bot) : envoyés dès qu'il l'est
+function poster(ou, contenu) { // contenu : fonction, appelée au moment de l'envoi
+  if (!salonDiscord) { if (enAttente.length < 50) enAttente.push([ou, contenu]); return; }
+  return (salons[ou] ?? salonDiscord).send(contenu()).catch(e => console.log(`Message (${ou}) :`, e.message));
+}
 function direSurDiscord(phrase, couleur, ou = 'discussion') {
-  (salons[ou] ?? salonDiscord)?.send({ embeds: [new EmbedBuilder().setColor(couleur).setDescription(phrase)], allowedMentions: { parse: [] } }).catch(() => {});
+  poster(ou, () => ({ embeds: [new EmbedBuilder().setColor(couleur).setDescription(phrase)], allowedMentions: { parse: [] } }));
 }
 const auHasard = l => l[Math.floor(Math.random() * l.length)];
 const mortsConnues = new Map();
@@ -161,10 +166,10 @@ async function annoncerMort(nom, total) {
   let phrase = tueur ? auHasard(PHRASES_JOUEUR) : auHasard((PHRASES_MORT.find(([re]) => re.test(cause)) ?? [null, PHRASES_AUTRE])[1]);
   phrase = phrase.replaceAll('{n}', nom).replaceAll('{k}', tueur ?? '');
   const palier = PALIERS[total]?.replaceAll('{n}', nom);
-  if (salonDiscord) {
+  {
     const em = new EmbedBuilder().setColor(0x2b2d31).setDescription(`☠️ **${phrase}**${palier ? `\n🏅 ${palier}` : ''}`)
       .setFooter({ text: `${cause || 'mort mystérieuse'} · ${total} mort${total > 1 ? 's' : ''} au compteur` });
-    await salonDiscord.send({ embeds: [em], allowedMentions: { parse: [] } }).catch(e => console.log('Mort → Discord :', e.message));
+    await poster('discussion', () => ({ embeds: [em], allowedMentions: { parse: [] } }));
   }
   console.log(`Mort de ${nom} (${total}) : ${cause}`);
 }
@@ -174,6 +179,22 @@ async function annoncerMort(nom, total) {
 const suivi = new RconPersistant();
 const vraisNoms = t => [...(t ?? '').matchAll(/([A-Za-z0-9_]{3,16}) \([0-9a-f-]{36}\)/g)].map(m => m[1]);
 let suiviEnCours = false;
+// Joueurs en ligne et morts, gardés sur le disque : après un redémarrage du bot, ce qui s'est passé entre-temps est annoncé
+const SUIVI = '/etat/suivi.json';
+let suiviEcrit = '';
+async function reprendreSuivi() {
+  try {
+    const s = JSON.parse(await fs.readFile(SUIVI, 'utf8'));
+    if (Date.now() - (await fs.stat(SUIVI)).mtimeMs > 30 * 6e4) return; // trop vieux : on repart de zéro, sans rien annoncer
+    enLignePrecedent = new Set(s.enLigne); for (const [n, v] of Object.entries(s.morts)) mortsConnues.set(n, v);
+  } catch {}
+}
+let suiviDate = 0;
+async function garderSuivi() {
+  const t = JSON.stringify({ enLigne: [...enLignePrecedent ?? []], morts: Object.fromEntries(mortsConnues) });
+  if (t === suiviEcrit && Date.now() - suiviDate < 6e4) return;
+  await fs.writeFile(SUIVI + '.tmp', t); await fs.rename(SUIVI + '.tmp', SUIVI); suiviEcrit = t; suiviDate = Date.now();
+}
 
 async function tourSuivi() {
   if (suiviEnCours) return;
@@ -198,6 +219,7 @@ async function tourSuivi() {
       mortsConnues.set(nom, morts);
       if (avant != null && morts > avant) annoncerMort(nom, morts).catch(() => {});
     }
+    await garderSuivi().catch(e => console.log('Suivi :', e.message));
   } catch (e) {
     // Serveur éteint : tout le monde est déconnecté, les prochains arrivés seront annoncés. Simple lenteur : on garde la liste.
     if (enLignePrecedent && /ECONNREFUSED|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|connexion impossible/.test(`${e.code} ${e.message}`)) enLignePrecedent = new Set();
@@ -751,6 +773,7 @@ await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.fr
   estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
   prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
   .catch(e => console.log('Panel non démarré :', e.message));
+await reprendreSuivi();
 const lancerSuivi = async () => {
   try { await suivi.envoyer('scoreboard objectives add morts deathCount {"text":"☠ Morts"}'); } catch { return setTimeout(lancerSuivi, 10000); }
   console.log('Suivi des joueurs actif');
@@ -767,9 +790,11 @@ if (!DISCORD_TOKEN) {
     console.log(`Connecté en tant que ${c.user.tag}`);
     const salon = await c.channels.fetch(DISCORD_SALON);
     await chargerSignes(c.application).catch(e => console.log('Signes :', e.message));
-    salonDiscord = salons.discussion = salon;
+    salons.discussion = salon;
     for (const [k, id] of Object.entries({ annonce: DISCORD_SALON_ANNONCE, succes: DISCORD_SALON_SUCCES, commandes: DISCORD_SALON_COMMANDES }))
       if (id) salons[k] = await c.channels.fetch(id).catch(e => { console.log(`Salon ${k} :`, e.message); return undefined; });
+    salonDiscord = salon; // en dernier : les messages attendent que tous les salons soient connus
+    for (const [ou, contenu] of enAttente.splice(0)) poster(ou, contenu);
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
     await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message));

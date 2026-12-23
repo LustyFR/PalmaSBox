@@ -38,11 +38,18 @@ export function lireLigne(brut) {
 
 export class Historique {
   constructor({ etat = '/etat', logs = '/logs', max = 20000 } = {}) {
-    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {} });
+    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, fSucces: `${etat}/succes-fr.json`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {} });
   }
+  // Titres des succès en français (traductions/generer.py). Titre inconnu : gardé en anglais.
+  async titresSucces() {
+    const st = await fs.stat(this.fSucces).catch(() => null); if (!st) return { titres: {}, ids: {} };
+    if (this.succes?.t !== st.mtimeMs) try { this.succes = { t: st.mtimeMs, ...JSON.parse(await fs.readFile(this.fSucces, 'utf8')) }; } catch (e) { console.log('Titres des succès :', e.message); }
+    return this.succes ?? { titres: {}, ids: {} };
+  }
+  async traduire(l) { if (l.some(e => e.type === 'progres')) { const { titres } = await this.titresSucces(); for (const e of l) if (e.type === 'progres' && Object.hasOwn(titres, e.texte.trim())) e.texte = titres[e.texte.trim()]; } }
   async charger() {
     const lire = async f => (await fs.readFile(f, 'utf8').catch(() => '')).split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
-    this.liste = (await lire(this.fichier)).sort((a, b) => a.t - b.t);
+    this.liste = (await lire(this.fichier)).sort((a, b) => a.t - b.t); await this.traduire(this.liste);
     this.mesures = (await lire(this.fMesures)).filter(m => m.t > Date.now() - 30 * 864e5);
     this.dernier = this.liste.reduce((n, e) => e.src === 'log' ? Math.max(n, e.t) : n, 0);
     // Journaux archivés pas encore lus (premier lancement, ou bot arrêté pendant un redémarrage du serveur)
@@ -58,7 +65,7 @@ export class Historique {
     const seuil = this.dernier, neufs = [];
     for (const l of texte.split('\n')) { const e = lireLigne(l); if (e && e.t > seuil) neufs.push({ ...e, src: 'log' }); }
     if (!neufs.length) return;
-    this.dernier = Math.max(...neufs.map(e => e.t));
+    this.dernier = Math.max(...neufs.map(e => e.t)); await this.traduire(neufs);
     for (const [i, e] of neufs.entries()) if (e.type === 'quete') neufs[i] = await this.completer(e);
     await this.ajouter(neufs.filter(e => e.type !== 'lien' && (e.type !== 'quete' || !this.dejaLa(e)))); // les codes de liaison ne sont pas gardés
     const quetes = neufs.filter(e => e.type === 'quete' && e.t > Date.now() - 120000); // pas d'annonce pour de vieilles lignes relues
