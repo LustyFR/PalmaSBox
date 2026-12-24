@@ -16,7 +16,8 @@ services:
       MEMORY: 8G
       USE_AIKAR_FLAGS: "true"
       # Mémoire pleine = arrêt net, Docker relance (sinon le serveur reste figé et injoignable)
-      JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError"
+      # gc.log : lu par le bot (veille.js) pour savoir si la mémoire du jeu sature
+      JVM_XX_OPTS: "-XX:+ExitOnOutOfMemoryError -Xlog:gc:file=/data/logs/gc.log:time:filecount=2,filesize=5m"
       MOTD: '§6§l✦ §e§lPalma §6§l✦ §8| §bpalma.gldigital.be\n§aServeur privé §8• §fSur whitelist §8• §dMC 1.21.1'
       DIFFICULTY: normal
       MAX_PLAYERS: "10"
