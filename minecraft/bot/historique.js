@@ -15,6 +15,7 @@ export function lireLigne(brut) {
   if (source.startsWith('KubeJS Server')) { // quête finie, écrite par palma_reglages.js ; le titre est ajouté ensuite
     const a = texte.match(/\[Admin\] ([A-Za-z0-9_]{3,16}) (.+)$/); if (a) return e({ type: 'admin', par: a[1], via: 'Jeu', texte: a[2].slice(0, 300) });
     const li = texte.match(/\[Lier\] ([A-Za-z0-9_]{3,16}) (\d{6})$/); if (li) return e({ type: 'lien', joueur: li[1], texte: `!lier ${li[2]}` });
+    const vo = texte.match(/\[Vote\] ((?:[A-Za-z0-9_]{3,16} ?)+)$/); if (vo) return e({ type: 'vote', texte: vo[1].trim() });
     const q = texte.match(/\[Quete\] (\{.*\})\s*$/); if (!q) return null;
     try { const x = JSON.parse(q[1]); return e({ type: 'quete', q: x.q, eq: x.e, joueurs: x.j }); } catch { return null; }
   }
@@ -38,7 +39,7 @@ export function lireLigne(brut) {
 
 export class Historique {
   constructor({ etat = '/etat', logs = '/logs', max = 20000 } = {}) {
-    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, fSucces: `${etat}/succes-fr.json`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {} });
+    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, fSucces: `${etat}/succes-fr.json`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {}, surVote: () => {} });
   }
   // Titres des succès en français (traductions/generer.py). Titre inconnu : gardé en anglais.
   async titresSucces() {
@@ -67,12 +68,13 @@ export class Historique {
     if (!neufs.length) return;
     this.dernier = Math.max(...neufs.map(e => e.t)); await this.traduire(neufs);
     for (const [i, e] of neufs.entries()) if (e.type === 'quete') neufs[i] = await this.completer(e);
-    await this.ajouter(neufs.filter(e => e.type !== 'lien' && (e.type !== 'quete' || !this.dejaLa(e)))); // les codes de liaison ne sont pas gardés
+    await this.ajouter(neufs.filter(e => !['lien', 'vote'].includes(e.type) && (e.type !== 'quete' || !this.dejaLa(e)))); // les codes de liaison ne sont pas gardés
     const quetes = neufs.filter(e => e.type === 'quete' && e.t > Date.now() - 120000); // pas d'annonce pour de vieilles lignes relues
     if (quetes.length) this.surQuetes(quetes);
     const progres = neufs.filter(e => e.type === 'progres' && e.t > Date.now() - 120000);
     if (progres.length) this.surProgres(progres);
     for (const e of neufs) if (e.type === 'lien' && e.t > Date.now() - 120000) await this.surChat(e);
+    for (const e of neufs) if (e.type === 'vote' && e.t > Date.now() - 60000) this.surVote(e);
   }
   dejaLa(e) { return this.liste.some(x => x.type === 'quete' && x.q === e.q && (x.eq === e.eq || x.t === e.t) && (e.src !== 'log' || Math.abs(x.t - e.t) < 6e5)); }
   async importerQuetes(l) { const n = l.filter(e => !this.dejaLa(e)); if (n.length) await this.ajouter(n); return n.length; }

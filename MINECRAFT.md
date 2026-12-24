@@ -77,7 +77,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 
 ## 3. Bot Discord
 
-- **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky`
+- **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky` `/previens-moi`
 - **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/maj` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
 
 Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR, Nehtars). Discord ne sait pas montrer
@@ -148,7 +148,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Sacs à dos | pas de lenteur avec plusieurs sacs (déjà réglé par le pack) |
 | MOTD, icône | `MOTD:` dans `docker-compose.yml` ; icône du pack (`data/server-icon.png`) |
 | Équipe FTB | à recréer en jeu par les joueurs : quêtes communes seulement dans la même équipe |
-| Pré-génération | aucune au départ ; à lancer ou à programmer dans le panel, page Monde (`bot/chunky.js`, réglages dans `bot-etat/chunky.json`). Séance de 180 min au plus, puis pause. Le programme de nuit ne tourne que sans joueur ; heure conseillée 03:00, pour que le redémarrage de 5 h vide la mémoire |
+| Pré-génération | page Monde du panel (`bot/chunky.js`, réglages dans `bot-etat/chunky.json`). Lancée à la main, elle va jusqu'au bout de la zone, mais ne tourne que serveur vide : pause dès qu'un joueur arrive, reprise 2 min après le départ du dernier et après un redémarrage. Pause aussi quand la mémoire sature. Lancée en jeu avec `/chunky start`, elle échappe à ces règles. Le programme de nuit garde une durée (180 min au plus) |
 
 ---
 
@@ -161,6 +161,21 @@ Dates à changer ensemble : `kubejs-reglages/palma_noel.js`, `bot/statuts.js` (`
 - **Panel** : `noel.js` et `noel.css`. Aperçu : `https://palma.gldigital.be/?fete=an` ou `?fete=noel`.
 - **Visuels** : `node minecraft/fetes-visuels/generer.mjs` (Chrome sur Windows).
 - KubeJS : `global` ne peut pas être modifié dans un script serveur, et `niveau.dimension` est une propriété, pas une fonction.
+
+### Fonctions du quotidien (depuis le 2026-12-24)
+**En jeu** (`kubejs-reglages/palma_quotidien.js`, réglages en haut du fichier) :
+- **Objets au sol** : à partir de 500, tous mondes réunis, annonce puis suppression 60 s plus tard. Ce qui est jeté après l'annonce reste.
+- **Absents** : 10 min sans rien faire = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`).
+- **`[item]`** (ou `[objet]`) dans le chat : montre l'objet en main, infobulle au survol. Le message n'est pas annulé, donc un joueur muet reste muet.
+- **`/voteredemarrage`** : accord de tous les présents en 60 s, sinon rien ; 15 min entre deux votes. Le script écrit `[Vote] pseudos` dans le journal, le bot prévient 30 s puis redémarre.
+
+**Bot** :
+- **Veille** (`bot/veille.js`, chaque minute, seuils dans `REGLES`) : moins de 16 TPS pendant 3 min avec des joueurs = alerte dans « commandes » avec mention des admins et le monde le plus lourd. Mémoire presque pleine 5 min de suite = redémarrage si personne ne joue (une fois toutes les 3 h au plus, pas pendant une sauvegarde ni vers 5 h), sinon alerte.
+- **Mesure de la mémoire** : Java réserve ses 8 Go dès le départ, le VPS paraît donc toujours plein. Le bot lit `data/logs/gc.log` (`-Xlog:gc` dans `docker-compose.yml`), ce qui reste occupé après nettoyage.
+- **Préviens-moi** (`bot/alertes.js`) : bouton sous la fiche dans « annonces », ou `/previens-moi`. Message privé quand un ami arrive, sauf s'il est parti depuis moins de 15 min ou si on est déjà en jeu (compte lié au panel). Choix dans `bot-etat/alertes.json`.
+
+**Refusé par Lusty** : l'hôtel des ventes (2026-12-24).
+KubeJS : l'orientation d'un joueur est `getYaw()` / `getPitch()`, pas `getYRot()` / `getXRot()`.
 
 ---
 

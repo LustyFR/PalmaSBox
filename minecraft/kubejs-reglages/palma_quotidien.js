@@ -1,0 +1,149 @@
+// Fonctions du quotidien (demande de Lusty, 2026-12-24) : nettoyage des objets au sol, joueurs absents (AFK), [item] dans le chat, vote de redémarrage.
+// Remis en place par maj-palma.sh après chaque mise à jour du pack. Rien à installer chez les joueurs.
+(function () {
+  var MC = 'net.minecraft.'
+  var OBJET = Java.loadClass(MC + 'world.entity.EntityType').ITEM
+  var MAIN = Java.loadClass(MC + 'world.InteractionHand').MAIN_HAND
+  var SEUIL_OBJETS = 500       // objets au sol, tous mondes réunis, avant un nettoyage
+  var ABSENT = 10 * 60         // secondes sans rien faire avant d'être absent
+  var DUREE_VOTE = 60, REPOS_VOTE = 15 * 60 // secondes
+
+  function cmd(s, c) { s.runCommandSilent(c) }
+  function dire(s, qui, morceaux) { cmd(s, 'tellraw ' + qui + ' ' + JSON.stringify([''].concat(morceaux))) }
+  var SERVEUR = { text: '[Serveur] ', color: 'gold' }
+  function joueurs(s) { var l = []; s.players.forEach(p => { l.push(p) }); return l }
+  // Une panne d'une fonction ne coupe pas les autres, et n'est écrite qu'une fois dans le journal
+  var pannes = {}
+  function essayer(nom, f) { if (pannes[nom]) return; try { f() } catch (e) { pannes[nom] = true; console.error('Palma, quotidien : ' + nom + ' arrêté. ' + e) } }
+
+  // ---------- 1. objets au sol ----------
+  var purge = 0 // tick du nettoyage annoncé, 0 = aucun
+  function objets(s) {
+    var l = []
+    s.getAllLevels().forEach(m => { m.getEntities(OBJET, e => true).forEach(e => { l.push(e) }) })
+    return l
+  }
+  function surveillerObjets(s, t) {
+    if (purge === 0) {
+      if (t % 600 !== 0) return
+      var n = objets(s).length
+      if (n < SEUIL_OBJETS) return
+      purge = t + 1200
+      dire(s, '@a', [SERVEUR, { text: n + ' objets traînent au sol. Ils seront supprimés dans 60 secondes : ramasse les tiens.', color: 'yellow' }])
+    } else if (t >= purge) {
+      purge = 0
+      var k = 0
+      // Âge en ticks : ce qui a été jeté depuis l'annonce reste. Les objets que le jeu garde pour toujours ont un âge négatif.
+      objets(s).forEach(e => { if (e.getAge() >= 1200) { e.discard(); k++ } })
+      dire(s, '@a', [SERVEUR, { text: k + ' objets supprimés.', color: 'yellow' }])
+      console.info('Palma, quotidien : ' + k + ' objets au sol supprimés')
+    }
+  }
+
+  // ---------- 2. absents ----------
+  var suivis = {} // uuid : dernière activité et état
+  function absent(p) { var v = suivis[String(p.getUuid())]; return !!v && v.absent }
+  function teindre(s, p, gris) { // équipe d'affichage « pr_* » de palma_reglages.js ; la couleur choisie par le joueur est dans celle du pack, « palma_* »
+    var sb = s.getScoreboard(), t = sb.getPlayersTeam(String(p.username))
+    if (t === null || String(t.getName()).indexOf('pr_') !== 0) return
+    var pack = sb.getPlayerTeam('palma_' + String(p.getUuid()).replace(/-/g, '').substring(0, 16))
+    var voulue = gris ? 'dark_gray' : pack === null ? 'white' : String(pack.getColor().getName())
+    if (String(t.getColor().getName()) !== voulue) cmd(s, 'team modify ' + t.getName() + ' color ' + voulue)
+  }
+  function suivreAbsents(s, l) {
+    l.forEach(p => {
+      var id = String(p.getUuid()), v = suivis[id]
+      // Une ferme ou un bateau déplace le joueur sans qu'il soit là : la position ne compte que s'il marche.
+      var marche = p.onGround() && !p.isPassenger() && !p.isInWater()
+      var trace = [p.getYaw().toFixed(1), p.getPitch().toFixed(1), String(p.getLastActionTime())].join()
+      var x = p.getX(), z = p.getZ()
+      if (!v) v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false }
+      var bouge = trace !== v.trace || (marche && Math.abs(x - v.x) + Math.abs(z - v.z) > 0.15)
+      v.trace = trace; v.x = x; v.z = z
+      v.calme = bouge ? 0 : v.calme + 1
+      if (!v.absent && v.calme >= ABSENT) { v.absent = true; dire(s, p.username, [{ text: 'Tu es noté absent. Bouge pour revenir.', color: 'gray', italic: true }]) }
+      else if (v.absent && bouge) v.absent = false
+      teindre(s, p, v.absent)
+    })
+    sommeil(s, l)
+  }
+  // Le jeu ne sait pas ignorer un joueur au moment de dormir : on baisse le pourcentage demandé, juste ce qu'il faut.
+  function sommeil(s, l) {
+    var R = Java.loadClass(MC + 'world.level.GameRules').RULE_PLAYERS_SLEEPING_PERCENTAGE
+    var ici = l.filter(p => String(p.serverLevel().dimension) === 'minecraft:overworld' && !p.isSpectator())
+    var partis = ici.filter(p => absent(p)).length, actuel = Number(s.getGameRules().getInt(R))
+    var garde = String(s.persistentData.getString('palma_sommeil')) // réglage normal, gardé pendant qu'on le modifie
+    var base = garde ? Number(garde) : actuel, voulu = base
+    if (partis > 0 && partis < ici.length && base <= 100) voulu = Math.floor(100 * Math.max(1, Math.ceil((ici.length - partis) * base / 100)) / ici.length)
+    if (voulu !== base && !garde) s.persistentData.putString('palma_sommeil', String(base))
+    if (voulu !== actuel) cmd(s, 'gamerule playersSleepingPercentage ' + voulu)
+    if (voulu === base && garde) s.persistentData.remove('palma_sommeil')
+  }
+
+  // ---------- 3. [item] dans le chat ----------
+  PlayerEvents.chat(event => {
+    var t = String(event.message), m = t.match(/\[(item|objet)\]/i)
+    if (!m) return
+    try {
+      var pile = event.player.getItemInHand(MAIN)
+      if (pile.isEmpty()) return
+      var nom = pile.getDisplayName().copy() // déjà entre crochets, avec l'infobulle complète au survol
+      if (pile.getCount() > 1) nom = nom.append(' x' + pile.getCount())
+      // On change le texte sans annuler le message : un joueur muet reste muet, et Discord le reçoit comme les autres.
+      event.component = Text.of(t.substring(0, m.index)).append(nom).append(Text.of(t.substring(m.index + m[0].length)))
+    } catch (e) { essayer('[item]', () => { throw e }) }
+  })
+
+  // ---------- 4. vote de redémarrage ----------
+  var vote = null, prochainVote = 0
+  function votants(s) { return joueurs(s).filter(p => !absent(p)).map(p => String(p.username)) }
+  function depouiller(s, t) {
+    if (!vote) return
+    var l = votants(s), manque = l.filter(n => !vote.oui[n])
+    if (l.length > 0 && manque.length === 0) {
+      vote = null; prochainVote = t + REPOS_VOTE * 20
+      dire(s, '@a', [SERVEUR, { text: 'Vote accepté par tous.', color: 'green' }])
+      console.info('[Vote] ' + l.join(' ')) // lu par le bot (historique.js), qui prévient puis redémarre
+    } else if (t >= vote.fin || l.length === 0) {
+      vote = null; prochainVote = t + REPOS_VOTE * 20
+      if (manque.length) dire(s, '@a', [SERVEUR, { text: 'Vote terminé, pas de redémarrage. Sans réponse : ' + manque.join(', ') + '.', color: 'yellow' }])
+    }
+  }
+  function voter(ctx, choix) {
+    var p = ctx.source.player
+    if (!p) return 0
+    var s = p.server, t = s.tickCount, nom = String(p.username)
+    if (!vote) {
+      if (choix === 'non') { dire(s, nom, [{ text: 'Aucun vote en cours.', color: 'gray' }]); return 0 }
+      if (t < prochainVote) { dire(s, nom, [{ text: 'Prochain vote possible dans ' + Math.ceil((prochainVote - t) / 1200) + ' min.', color: 'gray' }]); return 0 }
+      vote = { oui: {}, fin: t + DUREE_VOTE * 20 }
+      var bouton = (texte, couleur, c) => ({ text: texte, color: couleur, bold: true, clickEvent: { action: 'run_command', value: '/voteredemarrage ' + c } })
+      if (votants(s).length > 1) dire(s, '@a', [SERVEUR, { text: nom + ' propose de redémarrer le serveur. ', color: 'yellow' }, bouton('[Oui]', 'green', 'oui'), ' ', bouton('[Non]', 'red', 'non'), { text: '\nIl faut l\'accord de tous, en ' + DUREE_VOTE + ' secondes. Les absents ne comptent pas.', color: 'gray' }])
+    } else if (choix === 'non') {
+      vote = null; prochainVote = t + REPOS_VOTE * 20
+      dire(s, '@a', [SERVEUR, { text: nom + ' a voté non : pas de redémarrage.', color: 'yellow' }])
+      return 1
+    }
+    if (vote.oui[nom]) return 1
+    vote.oui[nom] = true
+    var l = votants(s)
+    if (l.length > 1) dire(s, '@a', [SERVEUR, { text: nom + ' a voté oui (' + l.filter(n => vote.oui[n]).length + '/' + l.length + ').', color: 'green' }])
+    depouiller(s, t)
+    return 1
+  }
+  ServerEvents.commandRegistry(event => {
+    var C = event.commands
+    event.register(C.literal('voteredemarrage').executes(ctx => voter(ctx, 'oui'))
+      .then(C.literal('oui').executes(ctx => voter(ctx, 'oui')))
+      .then(C.literal('non').executes(ctx => voter(ctx, 'non'))))
+  })
+
+  PlayerEvents.loggedOut(event => { delete suivis[String(event.player.getUuid())] })
+  ServerEvents.tick(event => {
+    var s = event.server, t = s.tickCount
+    if (t % 20 !== 0) return
+    essayer('objets au sol', () => { surveillerObjets(s, t) })
+    essayer('absents', () => { suivreAbsents(s, joueurs(s)) })
+    essayer('vote', () => { depouiller(s, t) })
+  })
+})()

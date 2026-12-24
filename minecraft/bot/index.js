@@ -10,6 +10,8 @@ import { fete, phraseSuivante } from './statuts.js';
 import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
+import { Veille } from './veille.js';
+import { Alertes } from './alertes.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
 
 const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'palma.gldigital.be', DISCORD_SALON_ANNONCE, DISCORD_SALON_SUCCES, DISCORD_SALON_COMMANDES } = process.env;
@@ -149,7 +151,7 @@ function direSurDiscord(phrase, couleur, ou = 'discussion') {
 }
 const auHasard = l => l[Math.floor(Math.random() * l.length)];
 const mortsConnues = new Map();
-let salonDiscord = null;
+let salonDiscord = null, clientDiscord = null;
 
 async function causeDeMort(nom) {
   const log = await fs.readFile('/logs/latest.log', 'utf8').catch(() => '');
@@ -206,10 +208,11 @@ async function tourSuivi() {
     const noms = vraisNoms(liste);
     // Rien au premier tour, pour ne pas tout annoncer au démarrage du bot
     if (enLignePrecedent) {
-      for (const n of noms.filter(x => !enLignePrecedent.has(x))) direPresence('arrivee', n);
-      for (const n of [...enLignePrecedent].filter(x => !noms.includes(x))) direPresence('depart', n);
+      for (const n of noms.filter(x => !enLignePrecedent.has(x))) { direPresence('arrivee', n); alertes.arrivee(n, noms).catch(e => console.log('Alertes :', e.message)); }
+      for (const n of [...enLignePrecedent].filter(x => !noms.includes(x))) { direPresence('depart', n); alertes.depart(n); }
     }
-    enLignePrecedent = new Set(noms);
+    const arrive = noms.some(n => !enLignePrecedent?.has(n)); enLignePrecedent = new Set(noms);
+    if (arrive) tourChunky(); // sans attendre : la pré-génération se met en pause
     for (const nom of noms) {
       // Objectif « morts » : compteur invisible en jeu. Un nouveau joueur sans mort n'a pas encore de score.
       // L'équipe peut être devant le nom : « [Équipe] Nom has 2 [☠ Morts] ».
@@ -243,6 +246,16 @@ async function demanderAuVps(type, attente = 240000) {
   return { ok: false, texte: 'pas de réponse du VPS' };
 }
 
+// Prévient en jeu 30 s avant, puis redémarre
+async function redemarrerServeur(motif) {
+  const dire = t => rcon(`tellraw @a ${JSON.stringify({ text: `[Serveur] ${t}`, color: 'gold' })}`).catch(() => {});
+  await dire(`Redémarrage dans 30 secondes (${motif}).`);
+  await pause(20000);
+  await dire('Redémarrage dans 10 secondes !');
+  await pause(10000);
+  return demanderAuVps('redemarrer');
+}
+
 // ---------- État du serveur ----------
 async function lireEtat() {
   const etat = { enLigne: false, joueurs: [], max: 0, tps: null, mspt: null };
@@ -253,6 +266,7 @@ async function lireEtat() {
     if (m) { etat.max = +m[2]; etat.joueurs = vraisNoms(m[3]); }
     const lignes = (await rcon('neoforge tps')).split('\n');
     const l = lignes.find(x => /^Overall/i.test(x)) ?? lignes.find(x => /^Overworld/i.test(x)) ?? '';
+    etat.mondes = lignes.map(x => x.match(/^(.+?): ([\d.]+) TPS \(([\d.]+) ms/)).filter(m => m && m[1] !== 'Overall').map(m => ({ nom: m[1], ms: +m[3] })).sort((a, b) => b.ms - a.ms);
     const t = l.match(/([\d.]+) TPS \(([\d.]+) ms/);
     if (t) { etat.tps = +t[1]; etat.mspt = +t[2]; }
   } catch {}
@@ -334,6 +348,7 @@ const km = n => `${n.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} km`;
 async function majStatut(client) {
   const etat = await lireEtat();
   await historique.mesurer(etat);
+  await veille.tour(etat).catch(e => console.log('Veille :', e.message));
   if (DISCORD_SALON_ANNONCE) await majInfos(client, etat).catch(e => console.log('Infos :', e.message));
 }
 
@@ -353,7 +368,8 @@ async function majInfos(client, e) {
       ...(pseudos ? [{ name: 'En jeu', value: pseudos }] : []),
       { name: 'Rejoindre', value: 'Demande la whitelist à un admin, installe le modpack Palma dans la même version, puis connecte-toi avec l\'adresse.' })
     .setFooter({ text: 'Redémarrage chaque nuit à 5 h' }).setTimestamp();
-  const contenu = { embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ouvrir le panel').setURL(`https://${ADRESSE}`))] };
+  const contenu = { embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ouvrir le panel').setURL(`https://${ADRESSE}`),
+    new ButtonBuilder().setCustomId('alerte:menu').setStyle(ButtonStyle.Secondary).setLabel('Préviens-moi').setEmoji('🔔'))] };
   const salon = await client.channels.fetch(DISCORD_SALON_ANNONCE);
   let id = null; try { const j = JSON.parse(await fs.readFile(INFOS, 'utf8')); if (j.salon === salon.id) id = j.messageId; } catch {}
   if (id) { try { await salon.messages.edit(id, contenu); return; } catch (x) { if (x.code !== 10008) throw x; } } // 10008 = message supprimé : on le recrée
@@ -368,7 +384,7 @@ function embedsAide() {
   const f = fete();
   return [
     new EmbedBuilder().setColor(f?.couleur ?? 0x57f287).setThumbnail(f ? `https://${ADRESSE}/logo-${f.code}.png` : null).setTitle('📖 Commandes pour tout le monde')
-      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
+      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/previens-moi` · un message privé quand un ami arrive en jeu\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n🗳️ `/voteredemarrage` · redémarrer le serveur, si tous les joueurs sont d\'accord\n✨ `[item]` dans le chat · montre l\'objet que tu tiens en main\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
         { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
@@ -416,6 +432,7 @@ const commandes = [
   new SlashCommandBuilder().setName('performances').setDescription('TPS de chaque monde'),
   new SlashCommandBuilder().setName('meteo').setDescription('Météo et heure en jeu'),
   new SlashCommandBuilder().setName('chunky').setDescription('Avancement de la pré-génération de la carte'),
+  new SlashCommandBuilder().setName('previens-moi').setDescription('Recevoir un message privé quand un ami arrive en jeu'),
   new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs'),
 ];
 const RESERVEES = ['sauvegarde', 'maj', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
@@ -472,6 +489,8 @@ async function executer(i) {
     case 'panel':
       return i.reply({ content: `🖥️ Panel du serveur : https://${ADRESSE}\nConnexion avec ton compte Discord : ton profil, les quêtes, les classements et l\'état du serveur.`, flags: MessageFlags.Ephemeral });
 
+    case 'previens-moi': return alertes.menu(i);
+
     case 'sauvegarde': {
       await i.deferReply();
       const r = await demanderAuVps('sauvegarde');
@@ -481,12 +500,7 @@ async function executer(i) {
     case 'redemarrer': {
       await i.deferReply();
       await i.editReply('🟠 Redémarrage dans 30 s, les joueurs sont prévenus…');
-      const dire = t => rcon(`tellraw @a ${JSON.stringify({ text: `[Serveur] ${t}`, color: 'gold' })}`).catch(() => {});
-      await dire(`Redémarrage dans 30 secondes (demandé par ${i.member?.displayName ?? i.user.username} sur Discord).`);
-      await pause(20000);
-      await dire('Redémarrage dans 10 secondes !');
-      await pause(10000);
-      const r = await demanderAuVps('redemarrer');
+      const r = await redemarrerServeur(`demandé par ${i.member?.displayName ?? i.user.username} sur Discord`);
       return i.editReply(r.ok ? '✅ Serveur redémarré. Il sera jouable dans 1 à 2 minutes.' : `❌ Échec du redémarrage : ${r.texte}`);
     }
 
@@ -638,9 +652,9 @@ async function executer(i) {
           { name: 'Zone', value: `${rayon * 2} × ${rayon * 2} blocs autour de ${props["center-x"] ? `${Math.round(+props["center-x"])}, ${Math.round(+props["center-z"])}` : "du spawn"}`, inline: true },
         );
       if (!fini) em.addFields(enCours
-        ? { name: 'En ce moment', value: `${vitesse} chunks/s · fin estimée dans ${eta}`, inline: true }
+        ? { name: 'En ce moment', value: `${vitesse} chunks/s · encore ${eta} de génération`, inline: true }
         : { name: 'Temps restant estimé', value: reste ? `~${duree(reste)} de génération` : 'inconnu', inline: true });
-      em.setFooter({ text: fini ? 'La carte est prête : l\'exploration ne ralentit plus le serveur.' : 'Pendant la pré-génération, le serveur peut ralentir un peu.' });
+      em.setFooter({ text: fini ? 'La carte est prête : l\'exploration ne ralentit plus le serveur.' : 'Elle ne tourne que quand personne ne joue.' });
       return i.editReply({ embeds: [em] });
     }
 
@@ -742,13 +756,33 @@ async function outil(commandName, admin) {
 const lireVersions = async () => Object.fromEntries((await fs.readFile('/etat/versions', 'utf8').catch(() => '')).split('\n').map(l => l.split('=')).filter(x => x.length === 2));
 
 // ---------- Démarrage ----------
-const historique = new Historique(), monde = new Monde(), chunky = new Chunky({ rcon });
+const historique = new Historique(), monde = new Monde(), chunky = new Chunky({ rcon, joueurs: () => enLignePrecedent?.size ?? 0 });
 await chunky.charger();
+const veille = new Veille({
+  alerter: (texte, urgent) => poster('commandes', () => ({ content: urgent && ADMINS.length ? ADMINS.map(id => `<@${id}>`).join(' ') : undefined, embeds: [new EmbedBuilder().setColor(urgent ? 0xed4245 : 0x57f287).setDescription(texte)], allowedMentions: { users: urgent ? [...ADMINS] : [] } })),
+  redemarrer: async texte => { await historique.noter('Veille', 'Automatique', 'Redémarrage : mémoire presque pleine'); direSurDiscord(texte, 0xe67e22, 'commandes'); const r = await demanderAuVps('redemarrer'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes'); },
+});
+await veille.charger();
+// Pseudo Minecraft lié à un compte Discord (panel, « Mon profil »), ou null
+const pseudoDe = async id => { const uuid = (await fichierJson('/etat/comptes.json', {}))[id]; return uuid ? (await lireStats()).find(j => j.uuid === uuid)?.nom ?? null : null; };
+const alertes = new Alertes({ connus: SOURCES.connus, pseudoDe, envoyer: async (id, texte) => { if (!clientDiscord) throw new Error('Discord pas encore prêt'); return clientDiscord.users.send(id, { content: texte, allowedMentions: { parse: [] } }); } });
+await alertes.charger();
 await admins.charger();
-setInterval(async () => {
+async function tourChunky() {
   if (!enLignePrecedent) return; // joueurs pas encore connus : on attend
-  try { const t = await chunky.tour(enLignePrecedent.size); if (t) { await historique.noter('Chunky', 'Programme', t); direSurDiscord(`🗺️ ${t}`, 0x5865f2, 'commandes'); } } catch (e) { console.log('Chunky :', e.message); }
-}, 30000);
+  try { const t = await chunky.tour(enLignePrecedent.size, veille.plein); if (t) { await historique.noter('Chunky', 'Programme', t); direSurDiscord(`🗺️ ${t}`, 0x5865f2, 'commandes'); } } catch (e) { console.log('Chunky :', e.message); }
+}
+setInterval(tourChunky, 30000);
+// Vote accepté en jeu (palma_quotidien.js)
+let voteEnCours = false;
+historique.surVote = async e => {
+  if (voteEnCours) return; voteEnCours = true;
+  try {
+    const qui = e.texte.split(' ').join(', ');
+    await historique.noter(qui, 'Vote', 'Redémarrage voté en jeu'); direSurDiscord(`🗳️ **Redémarrage voté** par ${qui.replace(/_/g, '\\_')}.`, 0xf3c456, 'commandes');
+    const r = await redemarrerServeur('vote des joueurs'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes');
+  } finally { voteEnCours = false; }
+};
 historique.completer = async e => {
   const [livre, eq] = await Promise.all([monde.quetes(), monde.equipes()]), q = livre.parId.get(e.q), x = eq.find(y => y.id === e.eq);
   return { ...e, equipe: x?.nom, joueurs: e.joueurs?.length ? e.joueurs : x?.membres.map(m => m.nom) ?? [], texte: q?.nom ?? 'Quête sans titre', detail: q?.chapitre ?? '' };
@@ -796,7 +830,7 @@ if (!DISCORD_TOKEN) {
     salons.discussion = salon;
     for (const [k, id] of Object.entries({ annonce: DISCORD_SALON_ANNONCE, succes: DISCORD_SALON_SUCCES, commandes: DISCORD_SALON_COMMANDES }))
       if (id) salons[k] = await c.channels.fetch(id).catch(e => { console.log(`Salon ${k} :`, e.message); return undefined; });
-    salonDiscord = salon; // en dernier : les messages attendent que tous les salons soient connus
+    clientDiscord = c; salonDiscord = salon; // en dernier : les messages attendent que tous les salons soient connus
     for (const [ou, contenu] of enAttente.splice(0)) poster(ou, contenu);
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
@@ -836,6 +870,10 @@ if (!DISCORD_TOKEN) {
   });
 
   client.on(Events.InteractionCreate, async i => {
+    if ((i.isButton() || i.isStringSelectMenu()) && i.customId.startsWith('alerte:')) { // bouton de la fiche, dans « annonces » : réponse visible par la personne seule
+      try { await (i.isButton() ? alertes.menu(i) : alertes.choisir(i)); } catch (e) { console.log('Alertes :', e.message); }
+      return;
+    }
     const formulaire = i.isModalSubmit() && i.customId.startsWith('form:');
     if (!i.isChatInputCommand() && !formulaire) return;
     try {

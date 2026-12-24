@@ -1,5 +1,6 @@
 // Pré-génération de la carte (mod Chunky) : état, lancement à la main et programme de nuit, pour le panel.
-// Chunky remplit la mémoire de Java : une séance s'arrête d'elle-même après sa durée, et le programme de nuit passe avant le redémarrage de 5 h.
+// Elle ne tourne que quand personne ne joue : pause dès qu'un joueur arrive, reprise 2 minutes après le départ du dernier, aussi après un redémarrage.
+// Chunky remplit la mémoire de Java : pause quand elle sature (veille.js redémarre alors le serveur). Lancée à la main, elle va jusqu'au bout ; le programme de nuit garde sa durée.
 import fs from 'node:fs/promises';
 export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End' };
 const refus = t => { throw Object.assign(new Error(t), { code: 400 }); };
@@ -7,10 +8,11 @@ const entier = (v, min, max, nom) => { const n = Number(v); if (!Number.isIntege
 export const nbChunks = r => (2 * Math.ceil(r / 16) + 1) ** 2;
 
 export class Chunky {
-  constructor({ rcon, etat = '/etat', data = '/data', maintenant = () => new Date() }) {
-    Object.assign(this, { rcon, fichier: `${etat}/chunky.json`, data, maintenant, d: { programme: null, seance: null }, occupe: null, dernier: null });
+  constructor({ rcon, etat = '/etat', data = '/data', maintenant = () => new Date(), joueurs = () => 0 }) {
+    Object.assign(this, { rcon, fichier: `${etat}/chunky.json`, data, maintenant, joueurs, videDepuis: null, d: { programme: null, seance: null }, occupe: null, dernier: null });
   }
-  async charger() { try { this.d = { programme: null, seance: null, ...JSON.parse(await fs.readFile(this.fichier, 'utf8')) }; } catch {} }
+  async charger() { try { this.d = { programme: null, seance: null, ...JSON.parse(await fs.readFile(this.fichier, 'utf8')) }; } catch {}
+    if (this.d.seance && !this.d.seance.auto) this.d.seance.fin = null; } // séance à la main d'avant le 2026-12-24 : elle avait une durée
   garder() { return fs.writeFile(this.fichier, JSON.stringify(this.d)); }
   async tache(monde) { // ce que Chunky a écrit à la pause, à l'arrêt ou à la fin
     const t = await fs.readFile(`${this.data}/config/chunky/tasks/${monde.replace(':', '/')}.properties`, 'utf8').catch(() => null); if (t === null) return null;
@@ -38,7 +40,7 @@ export class Chunky {
     let actif = null, joignable = true; try { actif = await this.enCours(); } catch { joignable = false; }
     const taches = (await Promise.all(Object.keys(MONDES).map(m => this.tache(m)))).filter(Boolean), s = this.d.seance;
     const z = actif ? (s?.monde === actif.monde ? s : taches.find(t => t.monde === actif.monde)) : null;
-    return { joignable, mondes: MONDES, seance: s && actif ? { par: s.par, fin: s.fin } : null,
+    return { joignable, mondes: MONDES, seance: s ? { par: s.par, fin: s.fin, attente: !actif, monde: s.monde } : null,
       actif: actif && { ...actif, rayon: z?.rayon ?? null, x: z?.x ?? null, z: z?.z ?? null, total: z?.rayon ? nbChunks(z.rayon) : actif.pct ? Math.round(actif.faits / actif.pct * 100) : null },
       taches: taches.filter(t => t.monde !== actif?.monde), programme: this.d.programme && { ...this.d.programme, prochain: this.prochain(), ouverte: !!this.fenetre() } };
   }
@@ -65,33 +67,39 @@ export class Chunky {
       const a = await this.enCours();
       if (action === 'lancer') {
         if (a) refus('Une pré-génération tourne déjà. Mets-la en pause d\'abord.');
-        const z = this.zone(b), duree = entier(b.duree, 10, 180, 'Durée'); await this.demarrer(z);
-        this.d.seance = { ...z, par, fin: this.maintenant().getTime() + duree * 6e4, auto: false }; await this.garder();
-        return `Pré-génération lancée : ${MONDES[z.monde]}, rayon ${z.rayon} blocs. Pause automatique dans ${duree} min.`;
+        const z = this.zone(b), occupe = this.joueurs() > 0; await this.demarrer(z); if (occupe) await this.rcon(`chunky pause ${z.monde}`);
+        this.d.seance = { ...z, par, fin: null, auto: false }; await this.garder();
+        return `Pré-génération ${occupe ? 'prête' : 'lancée'} : ${MONDES[z.monde]}, rayon ${z.rayon} blocs. ${occupe ? 'Elle commencera quand le serveur sera vide.' : 'Elle se met en pause dès qu\'un joueur arrive.'}`;
       }
       if (action === 'reprendre') {
         if (a) refus('Une pré-génération tourne déjà.');
         const t = await this.tache(b.monde ?? ''); if (!t || t.fini) refus('Rien à reprendre sur ce monde.');
-        await this.rcon(`chunky continue ${t.monde}`);
-        this.d.seance = { monde: t.monde, rayon: t.rayon, x: t.x, z: t.z, par, fin: this.maintenant().getTime() + 90 * 6e4, auto: false }; await this.garder();
-        return 'Pré-génération reprise. Pause automatique dans 90 min.';
+        const occupe = this.joueurs() > 0; if (!occupe) await this.rcon(`chunky continue ${t.monde}`);
+        this.d.seance = { monde: t.monde, rayon: t.rayon, x: t.x, z: t.z, par, fin: null, auto: false }; await this.garder();
+        return occupe ? 'Pré-génération en attente : elle reprendra quand le serveur sera vide.' : 'Pré-génération reprise. Elle se met en pause dès qu\'un joueur arrive.';
       }
-      if (action === 'pause') { if (!a) refus('Aucune pré-génération en cours.'); await this.pause(a.monde); if (this.fenetre()) this.d.saut = this.fenetre().debut; await this.garder(); return 'Pré-génération en pause. Rien n\'est perdu.'; }
+      if (action === 'pause') { if (!a && !this.d.seance) refus('Aucune pré-génération en cours.'); if (a) await this.pause(a.monde); else this.d.seance = null; if (this.fenetre()) this.d.saut = this.fenetre().debut; await this.garder(); return 'Pré-génération en pause. Rien n\'est perdu.'; }
       refus('Action inconnue.');
     });
   }
   async pause(monde) { await this.rcon(`chunky pause ${monde}`); this.d.seance = null; }
-  // Toutes les 30 s. Le programme ne tourne que sans joueur ; il s'arrête dès qu'un joueur arrive et reprend quand le serveur est vide.
-  tour(joueurs) {
+  // Toutes les 30 s et à chaque arrivée. Les pauses et reprises automatiques ne sont écrites que dans le journal du bot.
+  tour(joueurs, sature = false) {
     if (this.occupe) return null;
     return this.seul(async () => {
       const s = this.d.seance, f = this.fenetre(), n = this.maintenant().getTime();
+      if (joueurs > 0) this.videDepuis = null; else this.videDepuis ??= n;
       if (!s && !f) return null;
       const a = await this.enCours();
-      if (s && !a) { this.d.seance = null; await this.garder(); return null; } // finie, ou serveur redémarré
-      if (s && n >= s.fin) { await this.pause(a.monde); await this.garder(); return 'Pré-génération en pause : fin de la séance.'; }
-      if (s?.auto && joueurs > 0) { await this.pause(a.monde); await this.garder(); return 'Pré-génération en pause : un joueur est arrivé.'; }
-      if (a || !f || joueurs > 0 || this.d.saut === f.debut) return null; // saut : mise en pause à la main cette nuit
+      if (s?.fin && n >= s.fin) { if (a) await this.pause(a.monde); this.d.seance = null; await this.garder(); return 'Pré-génération en pause : fin de la séance.'; }
+      if (a && (joueurs > 0 || sature)) { await this.rcon(`chunky pause ${a.monde}`); console.log(`Pré-génération en pause : ${joueurs > 0 ? 'un joueur est arrivé' : 'mémoire presque pleine'}`); return null; }
+      if (s && !a) { // finie, en pause, ou serveur redémarré
+        const t = await this.tache(s.monde);
+        if (!t || t.fini) { this.d.seance = null; await this.garder(); return null; }
+        if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
+        await this.rcon(`chunky continue ${s.monde}`); console.log('Pré-génération reprise : le serveur est vide'); return null;
+      }
+      if (sature || a || !f || joueurs > 0 || this.d.saut === f.debut) return null; // saut : mise en pause à la main cette nuit
       const p = this.d.programme, t = await this.tache(p.monde), meme = t && t.rayon === p.rayon && t.x === p.x && t.z === p.z;
       if (meme && t.fini) return null; // zone déjà faite
       if (meme) await this.rcon(`chunky continue ${p.monde}`); else await this.demarrer(p);
