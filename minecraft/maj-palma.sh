@@ -91,7 +91,7 @@ NEO=$(sed -nE 's/^NEO=([0-9.]+)\r?$/\1/p' "$NEUF/pack/start.sh" 2>/dev/null | he
 NEO_AVANT=$(grep -m1 '^NEOFORGE_VERSION=' .env | cut -d= -f2-)
 [ -n "$FICHIER" ] || VERSION=$(grep -oP '(?i)palma-server-\K[0-9][0-9A-Za-z.-]*(?=\.zip$)' <<<"${NOM:-$(basename "${LIEN%%\?*}")}"); VERSION="${VERSION:-du $(date +%d/%m/%Y)}"
 VERSION_AVANT=$(grep -m1 '^PACK_VERSION=' .env | cut -d= -f2-)
-AJOUTS=$(comm -13 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort)); RETRAITS=$(comm -23 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort))
+AJOUTS=$(comm -13 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort)); RETRAITS=$(comm -23 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" mods-reglages | sort))
 # Liste des mods changés : même nom sans le numéro de version = mis à jour
 sans_version() { sed -E 's/\.jar$//; s/[-_+ ]?\[?(mc|v|neoforge-|forge-)?[0-9]+\..*$//I' | tr A-Z a-z | sort -u; }
 A=$(grep . <<<"$AJOUTS" | sans_version); B=$(grep . <<<"$RETRAITS" | sans_version)
@@ -119,6 +119,7 @@ docker compose stop -t 180 mc >/dev/null 2>&1
 rm -rf "$AVANT"; mkdir -p "$AVANT"
 cp -a .env "$AVANT/env"; cp -a data/config data/kubejs data/world "$AVANT/"; mv data/mods "$AVANT/mods"
 cp -r "$NEUF/pack/mods" data/mods
+cp mods-reglages/*.jar data/mods/ 2>/dev/null || echo "Attention : nos mods (mods-reglages) ne sont pas copiés."
 rm -rf data/kubejs; cp -r "$NEUF/pack/kubejs" data/kubejs; mkdir -p data/kubejs/server_scripts
 cp kubejs-reglages/*.js data/kubejs/server_scripts/ 2>/dev/null || echo "Attention : nos scripts (kubejs-reglages) ne sont pas copiés."
 # config : on enlève ce que l'ancien pack avait posé (sinon d'anciennes quêtes restent), on garde le reste (réglages créés par les mods)

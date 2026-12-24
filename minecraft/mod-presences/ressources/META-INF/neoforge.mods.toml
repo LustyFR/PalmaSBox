@@ -1,0 +1,12 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "palma_presences"
+version = "1.0.0"
+displayName = "Palma : arrivées et départs"
+description = "Affiche + et − à la place des messages de connexion. Serveur seulement."
+
+[[mixins]]
+config = "palma_presences.mixins.json"
