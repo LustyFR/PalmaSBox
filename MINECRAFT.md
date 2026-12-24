@@ -166,7 +166,7 @@ Dates à changer ensemble : `kubejs-reglages/palma_noel.js`, `bot/statuts.js` (`
 ### Fonctions du quotidien (depuis le 2026-12-24)
 **En jeu** (`kubejs-reglages/palma_quotidien.js`, réglages en haut du fichier) :
 - **Objets au sol** : à partir de 500, tous mondes réunis, annonce puis suppression 60 s plus tard. Ce qui est jeté après l'annonce reste.
-- **Absents** : 10 min sans rien faire = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`).
+- **Absents** : 10 min sans rien faire, ou `/afk` (tout le monde, annoncé dans le chat, retour en bougeant ou en refaisant `/afk`) = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`).
 - **`[item]`** (ou `[objet]`) dans le chat : montre l'objet en main, infobulle au survol. Le message n'est pas annulé, donc un joueur muet reste muet.
 - **`/voteredemarrage`** : accord de tous les présents en 60 s, sinon rien ; 15 min entre deux votes. Le script écrit `[Vote] pseudos` dans le journal, le bot prévient 30 s puis redémarre.
 
