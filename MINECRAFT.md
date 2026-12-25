@@ -2,7 +2,7 @@
 
 > Projet **perso** (pas GL Digital, pas de règle d'hébergement GL Digital).
 > Sources du serveur : dossier [`minecraft/`](minecraft/) (copie de `~/minecraft/` sur le VPS).
-> Mis à jour : 23 décembre 2026 (passage de FTB Evolution 2 au pack Palma).
+> Mis à jour : 27 décembre 2026 (Palma 0.14.0).
 
 **Aucun secret dans ce fichier ni dans `minecraft/`.** Les secrets vivent uniquement dans
 `~/minecraft/.env` sur le VPS (chmod 600) : mot de passe RCON, URL du webhook, jeton du bot.
@@ -50,8 +50,17 @@ L'ancien Discord (« LustyFR'Discord ») garde le lien épinglé vers l'ancien m
 
 ## 2. Ce qui tourne
 
-Pack maison **Palma 0.12.0** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 321 mods.
-Zips client et serveur dans `~/nouveau-pack/zip/`.
+Pack maison **Palma 0.14.0** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 324 mods (plus notre « Palma Serveur »).
+Zips client et serveur de la 0.11.3 (la première installée) dans `~/nouveau-pack/zip/`.
+
+**Nouveau dans la 0.14.0** (2026-12-26) : mods SecurityCraft et Weaver's Cosmetics, monde de la mine (`/warp mine`), compétence Récolte, module de sac « repas équilibrés », tous les aliments classés pour la nutrition.
+Les scripts `kubejs` ont aussi changé côté joueur : ajouter les deux mods à la main ne suffit pas, il faut la 0.14.0 complète.
+
+**Vidéos (depuis la 0.13.0)** : WaterFrames 3 (alpha) + WATERMeDIA 3, WaterVision retiré. La liste blanche des sites n'est plus dans `waterframes-server.toml`
+mais dans `data/config/watermedia.toml`, `[player.whitelist]` : **désactivée par défaut** (tous les liens passent), alors qu'elle était active en v2.
+YouTube, youtu.be, Twitch, Kick et Imgur y sont déjà listés. L'ancien réglage est gardé dans `waterframes-server.toml_backup1`.
+
+**Réglages du pack** : `data/config/palma.json` (attente de `/palma ile` et de `/warp mine`, farces de Pitre, prix des farces et des cosmétiques), puis `/palma admin reload config`.
 
 ### Conteneurs Docker (`~/minecraft/docker-compose.yml`)
 
@@ -241,7 +250,7 @@ Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sa
 ```bash
 ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'   # ou un lien
 ```
-Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie.
+Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. 0.12.0 → 0.13.0 le 2026-12-25 : réussie aussi (9 min du lancement à la réouverture). 0.13.0 → 0.14.0 le 2026-12-26 : réussie.
 
 **Santé générale**
 ```bash
