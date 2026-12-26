@@ -1,6 +1,6 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
-import be.lusty.presences.PalmaPresences;
+import be.lusty.palma.PalmaServeur;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +17,6 @@ public class SuccesMixin {
 
     @Inject(method = "award", at = @At("HEAD"), cancellable = true)
     private void palma$succes(AdvancementHolder succes, String critere, CallbackInfoReturnable<Boolean> r) {
-        if (PalmaPresences.estAdmin(player.getUUID())) r.setReturnValue(false);
+        if (PalmaServeur.estAdmin(player.getUUID())) r.setReturnValue(false);
     }
 }

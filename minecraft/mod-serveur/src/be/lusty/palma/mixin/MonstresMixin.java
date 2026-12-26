@@ -1,4 +1,4 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
 import net.minecraft.world.entity.MobCategory;
 import org.spongepowered.asm.mixin.Mixin;

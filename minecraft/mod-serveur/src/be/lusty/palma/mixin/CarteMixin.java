@@ -1,6 +1,6 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
-import be.lusty.presences.PalmaPresences;
+import be.lusty.palma.PalmaServeur;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class CarteMixin {
     @Inject(method = "shouldTrack", at = @At("HEAD"), cancellable = true, remap = false)
     private void palma$carte(ServerPlayer regarde, ServerPlayer suivi, int distance, CallbackInfoReturnable<Boolean> r) {
-        if (PalmaPresences.estAdmin(suivi.getUUID())) r.setReturnValue(false);
+        if (PalmaServeur.estAdmin(suivi.getUUID())) r.setReturnValue(false);
     }
 }

@@ -1,5 +1,6 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
+import be.lusty.palma.Tchat;
 import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -10,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+// Chacun peut masquer ces annonces et les succès des autres avec /tchat.
 // « X a rejoint la partie » devient « + X », « X a quitté la partie » devient « − X », comme sur Discord.
 // Seul ce que voient les joueurs change : le journal garde « joined the game », lu par le bot (historique.js).
 @Mixin(PlayerList.class)
@@ -19,6 +21,10 @@ public class AnnoncesMixin {
         at = @At("HEAD"), argsOnly = true)
     private Function<ServerPlayer, Component> palma$presences(Function<ServerPlayer, Component> pourChacun, Component message) {
         if (!(message.getContents() instanceof TranslatableContents t) || t.getArgs().length == 0) return pourChacun;
+        if (t.getKey().startsWith("chat.type.advancement.") && t.getArgs()[0] instanceof Component qui) {
+            String auteur = qui.getStyle().getInsertion();
+            return j -> Tchat.cache(j, "succes") && !j.getScoreboardName().equals(auteur) ? null : pourChacun.apply(j);
+        }
         boolean arrivee = t.getKey().startsWith("multiplayer.player.joined");
         if (!arrivee && !t.getKey().equals("multiplayer.player.left")) return pourChacun;
         if (!(t.getArgs()[0] instanceof Component nom)) return pourChacun;
@@ -27,6 +33,6 @@ public class AnnoncesMixin {
         Component ligne = Component.empty()
             .append(Component.literal(arrivee ? "+ " : "− ").withStyle(arrivee ? ChatFormatting.GREEN : ChatFormatting.RED, ChatFormatting.BOLD))
             .append(pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()));
-        return joueur -> ligne;
+        return j -> Tchat.cache(j, "arrivees") ? null : ligne;
     }
 }

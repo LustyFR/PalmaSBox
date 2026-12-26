@@ -1,6 +1,6 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
-import be.lusty.presences.PalmaPresences;
+import be.lusty.palma.PalmaServeur;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
@@ -15,5 +15,5 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class QuetesMixin {
     @Redirect(method = {"playerKill", "playerInteract", "playerTick", "changedDimension", "detect"},
         at = @At(value = "INVOKE", target = "Ldev/architectury/hooks/level/entity/PlayerHooks;isFake(Lnet/minecraft/world/entity/player/Player;)Z", remap = false), remap = false)
-    private static boolean palma$ignorer(Player j) { return PalmaPresences.estAdmin(j.getUUID()) || (j instanceof ServerPlayer && j.getClass() != ServerPlayer.class); }
+    private static boolean palma$ignorer(Player j) { return PalmaServeur.estAdmin(j.getUUID()) || (j instanceof ServerPlayer && j.getClass() != ServerPlayer.class); }
 }

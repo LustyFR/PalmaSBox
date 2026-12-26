@@ -1,6 +1,6 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
-import be.lusty.presences.PalmaPresences;
+import be.lusty.palma.PalmaServeur;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,6 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class CompetencesMixin {
     @Inject(method = "visitExperienceSources(Lnet/minecraft/server/level/ServerPlayer;Ljava/util/function/Function;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void palma$experience(ServerPlayer j, Function<?, Integer> source, CallbackInfo i) {
-        if (PalmaPresences.estAdmin(j.getUUID())) i.cancel();
+        if (PalmaServeur.estAdmin(j.getUUID())) i.cancel();
     }
 }

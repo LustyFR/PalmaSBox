@@ -1,4 +1,4 @@
-package be.lusty.presences.mixin;
+package be.lusty.palma.mixin;
 
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;

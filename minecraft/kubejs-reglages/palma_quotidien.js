@@ -45,6 +45,7 @@
   }
 
   // ---------- 2. absents ----------
+  var PRESENTS = '@a[tag=!sans_absences]' // chacun peut les masquer avec /tchat
   var suivis = {} // uuid : dernière activité et état
   function absent(p) { var v = suivis[String(p.getUuid())]; return !!v && v.absent }
   function teindre(s, p, gris) { // équipe d'affichage « pr_* » de palma_reglages.js ; la couleur choisie par le joueur est dans celle du pack, « palma_* »
@@ -62,7 +63,7 @@
   function revenir(s, p, v) {
     noter(p, false)
     v.absent = false; v.calme = 0; v.delai = 0
-    if (v.annonce) dire(s, '@a', [{ text: p.username + ' est de retour.', color: 'gray', italic: true }])
+    if (v.annonce) dire(s, PRESENTS, [{ text: p.username + ' est de retour.', color: 'gray', italic: true }])
     v.annonce = false
   }
   // /afk : absent tout de suite, annoncé à tous. Bouger ou refaire /afk pour revenir.
@@ -75,7 +76,7 @@
     v.absent = true; v.annonce = true; v.delai = 3
     noter(p, true)
     teindre(s, p, true)
-    dire(s, '@a', [{ text: p.username + ' est AFK.', color: 'gray', italic: true }])
+    dire(s, PRESENTS, [{ text: p.username + ' est AFK.', color: 'gray', italic: true }])
     return 1
   }
   function suivreAbsents(s, l) {
@@ -99,7 +100,7 @@
   // Le jeu ne sait pas ignorer un joueur au moment de dormir : on baisse le pourcentage demandé, juste ce qu'il faut.
   function sommeil(s, l) {
     var R = Java.loadClass(MC + 'world.level.GameRules').RULE_PLAYERS_SLEEPING_PERCENTAGE
-    var Admin = null; try { Admin = Java.loadClass('be.lusty.presences.PalmaPresences') } catch (e) {} // en mode /admin, on ne bloque pas la nuit des autres
+    var Admin = null; try { Admin = Java.loadClass('be.lusty.palma.PalmaServeur') } catch (e) {} // en mode /admin, on ne bloque pas la nuit des autres
     var ici = l.filter(p => String(p.serverLevel().dimension) === 'minecraft:overworld' && !p.isSpectator())
     var partis = ici.filter(p => absent(p) || (Admin !== null && Admin.estAdmin(p.getUuid()) === true)).length, actuel = Number(s.getGameRules().getInt(R))
     var garde = String(s.persistentData.getString('palma_sommeil')) // réglage normal, gardé pendant qu'on le modifie
