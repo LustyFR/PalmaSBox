@@ -91,8 +91,9 @@
   // Le jeu ne sait pas ignorer un joueur au moment de dormir : on baisse le pourcentage demandé, juste ce qu'il faut.
   function sommeil(s, l) {
     var R = Java.loadClass(MC + 'world.level.GameRules').RULE_PLAYERS_SLEEPING_PERCENTAGE
+    var Admin = null; try { Admin = Java.loadClass('be.lusty.presences.PalmaPresences') } catch (e) {} // en mode /admin, on ne bloque pas la nuit des autres
     var ici = l.filter(p => String(p.serverLevel().dimension) === 'minecraft:overworld' && !p.isSpectator())
-    var partis = ici.filter(p => absent(p)).length, actuel = Number(s.getGameRules().getInt(R))
+    var partis = ici.filter(p => absent(p) || (Admin !== null && Admin.estAdmin(p.getUuid()) === true)).length, actuel = Number(s.getGameRules().getInt(R))
     var garde = String(s.persistentData.getString('palma_sommeil')) // réglage normal, gardé pendant qu'on le modifie
     var base = garde ? Number(garde) : actuel, voulu = base
     if (partis > 0 && partis < ici.length && base <= 100) voulu = Math.floor(100 * Math.max(1, Math.ceil((ici.length - partis) * base / 100)) / ici.length)

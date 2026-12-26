@@ -39,13 +39,31 @@
     return c[g.id]
   }
 
+  // Mode /admin (mod palma-presences) : « [Admin] » en rouge à la place de l'équipe, dans le chat et en haut de la liste
+  var Admin = null
+  try { Admin = Java.loadClass('be.lusty.presences.PalmaPresences') } catch (e) { console.warn('Palma, réglages : /admin absent. ' + e) }
+  function enAdmin(p) { return Admin !== null && Admin.estAdmin(p.getUuid()) === true }
+
   // ---------- noms et tri de la liste ----------
   function ranger(serveur, p) {
     var sb = serveur.getScoreboard()
     var t = sb.getPlayersTeam(String(p.username))
-    if (t === null || String(t.getName()).indexOf('palma_') !== 0) return // déjà rangé
+    if (t === null) return
+    var id = String(p.getUuid()).replace(/-/g, ''), admin = enAdmin(p), nom = String(t.getName())
+    if (nom.indexOf('palma_') !== 0) {
+      if (nom.indexOf('pr_') !== 0 || (nom.indexOf('pr_0admin_') === 0) === admin) return // déjà rangé
+      t = sb.getPlayerTeam('palma_' + id.substring(0, 16)) // /admin vient de changer : on repart de l'équipe du pack
+      if (t === null) return
+    }
+    if (admin) {
+      var a = 'pr_0admin_' + id.substring(0, 12)
+      cmd(serveur, 'team add ' + a)
+      cmd(serveur, 'team modify ' + a + ' color ' + String(t.getColor().getName()))
+      cmd(serveur, 'team modify ' + a + ' prefix ' + JSON.stringify({ text: '[Admin] ', color: 'red', bold: true }))
+      cmd(serveur, 'team join ' + a + ' ' + p.username)
+      return
+    }
     var g = groupe(p)
-    var id = String(p.getUuid()).replace(/-/g, '')
     var n = 'pr_' + (g ? '1' + g.id.substring(0, 8) : '2') + '_' + id.substring(0, 12)
     var style = t.getPlayerPrefix().getStyle().getColor()
     cmd(serveur, 'team add ' + n)
