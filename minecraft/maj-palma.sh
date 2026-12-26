@@ -139,7 +139,8 @@ docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then
   mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
   discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT ANNONCE
-  [ -n "$NOTES$MODS" ] && discord "$PATCH" $BLEU ANNONCE
+  # Pas de patch note automatique (demande de Lusty, 2026-12-26) : seulement celui écrit à la main, s'il y en a un.
+  [ -n "${NOTES_MAJ:-}" ] && discord "📜 **Patch note : Palma $VERSION**"$'\n\n'"$NOTES_MAJ" $BLEU ANNONCE
   exit 0
 fi
 discord "⚠️ Le serveur ne démarre pas avec la nouvelle version. Retour à la version d'avant…" $ORANGE ANNONCE
