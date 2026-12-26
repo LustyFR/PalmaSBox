@@ -39,9 +39,9 @@
     return c[g.id]
   }
 
-  // Mode /admin (mod palma-presences) : « [Admin] » en rouge à la place de l'équipe, dans le chat et en haut de la liste
+  // Mode /admin (mod palma-serveur) : « [Admin] » en rouge à la place de l'équipe, dans le chat et en haut de la liste
   var Admin = null
-  try { Admin = Java.loadClass('be.lusty.presences.PalmaPresences') } catch (e) { console.warn('Palma, réglages : /admin absent. ' + e) }
+  try { Admin = Java.loadClass('be.lusty.palma.PalmaServeur') } catch (e) { console.warn('Palma, réglages : /admin absent. ' + e) }
   function enAdmin(p) { return Admin !== null && Admin.estAdmin(p.getUuid()) === true }
 
   // ---------- noms et tri de la liste ----------
@@ -123,7 +123,9 @@
       var g = groupe(p), c = 'gray'
       if (g) {
         var t = serveur.getScoreboard().getPlayersTeam(String(p.username))
-        var s = t === null ? null : t.getPlayerPrefix().getStyle().getColor()
+        var pre = t === null ? null : t.getPlayerPrefix()
+        if (pre !== null && String(pre.getString()).indexOf('[AFK] ') === 0 && pre.getSiblings().size() > 1) pre = pre.getSiblings().get(1) // posé par palma_quotidien.js
+        var s = pre === null ? null : pre.getStyle().getColor()
         c = s === null ? couleur(serveur, g, null) : String(s.serialize())
       }
       enTete(serveur, p, vus[id], g, c, joueurs.length)
@@ -142,12 +144,12 @@
     if (t % 40 === 0 && !quetesEnErreur) try { suivreQuetes(event.server) } catch (e) { quetesEnErreur = true; console.error('Palma, réglages : suivi des quêtes arrêté. ' + e) }
   })
   // Commandes tapées en jeu par un op : pour l'historique du panel. Jamais les messages privés ni les commandes de tous les jours.
-  var IGNOREES = ['msg', 'tell', 'w', 'r', 'reply', 'me', 'teammsg', 'tm', 'trigger', 'home', 'sethome', 'delhome', 'back', 'spawn', 'tpa', 'tpahere', 'tpaccept', 'tpdeny', 'rtp', 'afk', 'help', 'list']
+  var IGNOREES = ['msg', 'tell', 'w', 'r', 'reply', 'me', 'teammsg', 'tm', 'trigger', 'home', 'sethome', 'delhome', 'back', 'spawn', 'tpa', 'tpahere', 'tpaccept', 'tpdeny', 'rtp', 'afk', 'tchat', 'admin', 'help', 'list']
   var commandeEnErreur = false
   ServerEvents.command(event => {
     try {
       var j = event.parseResults.getContext().getSource().getPlayer()
-      if (!j || !j.hasPermissions(2)) return
+      if (!j || !j.server.getPlayerList().isOp(j.getGameProfile())) return // op, en mode admin ou non
       var t = String(event.input).replace(/^\//, ''), mots = t.split(' ')
       if (IGNOREES.indexOf(mots[0].replace(/^.*:/, '')) >= 0 || (mots[0] === 'palma' && mots[1] !== 'admin')) return
       console.info('[Admin] ' + j.username + ' /' + t)

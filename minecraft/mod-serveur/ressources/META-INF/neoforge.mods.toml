@@ -1,0 +1,12 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "palma_serveur"
+version = "2.0.0"
+displayName = "Palma Serveur"
+description = "Mode admin, droits des opérateurs, tchat, arrivées et départs, limite de monstres. Serveur seulement."
+
+[[mixins]]
+config = "palma_serveur.mixins.json"

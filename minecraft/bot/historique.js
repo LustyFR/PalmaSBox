@@ -20,6 +20,9 @@ export function lireLigne(brut) {
     const q = texte.match(/\[Quete\] (\{.*\})\s*$/); if (!q) return null;
     try { const x = JSON.parse(q[1]); return e({ type: 'quete', q: x.q, eq: x.e, joueurs: x.j }); } catch { return null; }
   }
+  if (source.startsWith('Palma Serveur')) { // mod maison : entrées et sorties du mode /admin
+    const a = texte.match(/^\[ModeAdmin\] ([A-Za-z0-9_]{3,16}) (.+)$/); return a ? e({ type: 'admin', par: a[1], via: 'Jeu', texte: a[2] }) : null;
+  }
   if (source.includes('DedicatedServer')) return /^Done \(/.test(texte) ? e({ type: 'serveur', texte: 'Serveur démarré' }) : null;
   if (!source.includes('MinecraftServer')) return null;
   if (texte === 'Stopping server') return e({ type: 'serveur', texte: 'Serveur arrêté' });
