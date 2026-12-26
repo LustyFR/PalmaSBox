@@ -23,19 +23,23 @@
     s.getAllLevels().forEach(m => { m.getEntities(OBJET, e => true).forEach(e => { l.push(e) }) })
     return l
   }
+  // Au-dessus de la barre d'objets, jamais dans le chat (demande de Lusty, 2026-12-27)
+  function prevenir(s, reste) { cmd(s, 'title @a actionbar ' + JSON.stringify({ text: 'Objets au sol supprimés dans ' + reste + ' s', color: 'yellow' })) }
   function surveillerObjets(s, t) {
     if (purge === 0) {
       if (t % 600 !== 0) return
       var n = objets(s).length
       if (n < SEUIL_OBJETS) return
       purge = t + 1200
-      dire(s, '@a', [SERVEUR, { text: n + ' objets traînent au sol. Ils seront supprimés dans 60 secondes : ramasse les tiens.', color: 'yellow' }])
-    } else if (t >= purge) {
+      prevenir(s, 60)
+    } else if (t < purge) {
+      var reste = Math.round((purge - t) / 20)
+      if (reste > 55 || reste <= 10) prevenir(s, reste)
+    } else {
       purge = 0
       var k = 0
       // Âge en ticks : ce qui a été jeté depuis l'annonce reste. Les objets que le jeu garde pour toujours ont un âge négatif.
       objets(s).forEach(e => { if (e.getAge() >= 1200) { e.discard(); k++ } })
-      dire(s, '@a', [SERVEUR, { text: k + ' objets supprimés.', color: 'yellow' }])
       console.info('Palma, quotidien : ' + k + ' objets au sol supprimés')
     }
   }

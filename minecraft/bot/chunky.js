@@ -95,10 +95,11 @@ export class Chunky {
       if (s?.fin && n >= s.fin) { if (a) await this.pause(a.monde); this.d.seance = null; await this.garder(); return 'Pré-génération en pause : fin de la séance.'; }
       if (a && (joueurs > 0 || sature)) { await this.rcon(`chunky pause ${a.monde}`); console.log(`Pré-génération en pause : ${joueurs > 0 ? 'un joueur est arrivé' : 'mémoire presque pleine'}`); return null; }
       if (s && !a) { // finie, en pause, ou serveur redémarré
-        const t = await this.tache(s.monde);
-        if (!t || t.fini) { this.d.seance = null; await this.garder(); return null; }
+        const t = await this.tache(s.monde), meme = t && t.x === s.x && t.z === s.z && t.rayon === s.rayon; // autre zone, ou rien d'écrit : serveur planté avant la première pause
+        if (meme && t.fini) { this.d.seance = null; await this.garder(); return null; }
         if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
-        await this.rcon(`chunky continue ${s.monde}`); console.log('Pré-génération reprise : le serveur est vide'); return null;
+        if (meme) await this.rcon(`chunky continue ${s.monde}`); else await this.demarrer(s); // les chunks déjà faits sont passés
+        console.log(`Pré-génération ${meme ? 'reprise' : 'relancée'} : le serveur est vide`); return null;
       }
       if (!s && !a && this.d.file.length) { // zone suivante de la file
         if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
