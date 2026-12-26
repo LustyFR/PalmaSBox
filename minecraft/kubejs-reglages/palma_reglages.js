@@ -123,7 +123,9 @@
       var g = groupe(p), c = 'gray'
       if (g) {
         var t = serveur.getScoreboard().getPlayersTeam(String(p.username))
-        var s = t === null ? null : t.getPlayerPrefix().getStyle().getColor()
+        var pre = t === null ? null : t.getPlayerPrefix()
+        if (pre !== null && String(pre.getString()).indexOf('[AFK] ') === 0 && pre.getSiblings().size() > 1) pre = pre.getSiblings().get(1) // posé par palma_quotidien.js
+        var s = pre === null ? null : pre.getStyle().getColor()
         c = s === null ? couleur(serveur, g, null) : String(s.serialize())
       }
       enTete(serveur, p, vus[id], g, c, joueurs.length)

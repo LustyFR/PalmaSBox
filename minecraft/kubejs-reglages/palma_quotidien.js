@@ -53,6 +53,10 @@
     var pack = sb.getPlayerTeam('palma_' + String(p.getUuid()).replace(/-/g, '').substring(0, 16))
     var voulue = gris ? 'dark_gray' : pack === null ? 'white' : String(pack.getColor().getName())
     if (String(t.getColor().getName()) !== voulue) cmd(s, 'team modify ' + t.getName() + ' color ' + voulue)
+    // « [AFK] » devant l'équipe, dans la liste Tab. Le préfixe d'origine reste derrière (2e morceau) et revient tel quel.
+    var prefixe = t.getPlayerPrefix(), marque = String(prefixe.getString()).indexOf('[AFK] ') === 0
+    if (gris && !marque) t.setPlayerPrefix(Text.of('').append(Text.of('[AFK] ').gray()).append(prefixe))
+    else if (!gris && marque) t.setPlayerPrefix(prefixe.getSiblings().size() > 1 ? prefixe.getSiblings().get(1) : Text.of(''))
   }
   function noter(p, oui) { console.info('[Absent] ' + p.username + (oui ? ' oui' : ' non')) } // lu par le bot (historique.js), qui l'annonce sur Discord
   function revenir(s, p, v) {

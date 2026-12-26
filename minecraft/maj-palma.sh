@@ -30,6 +30,7 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
   regler() { f="data/config/$1"; if [ -f "$f" ]; then sed -i -E "$2" "$f"; grep -qE "$3" "$f" || echo "⚠️ Réglage à vérifier : \`$1\`"; else echo "⚠️ Réglage à vérifier : \`$1\` (absent)"; fi; }
   regler simplebackups-common.toml '0,/^enabled = true/s//enabled = false/' '^enabled = false'
   regler progressivestages/progressivestages.toml 's/^([[:space:]]*show_creative_bypass_popup = )true/\1false/' 'show_creative_bypass_popup = false' # avertissement à chaque passage en créatif
+  regler utilitarian-server.toml 's/^(despawnWhenHoldingItems =) true/\1 false/' '^despawnWhenHoldingItems = false' # sinon l'équipement des monstres qui disparaissent tombe au sol
   regler ftbchunks-world.snbt 's/(party_limit_mode:) "[a-z]+"/\1 "sum"/; s/(force_load_mode:) "[a-z]+"/\1 "always"/' 'force_load_mode: "always"'
   regler ftbessentials.snbt '/^\t\thome: \{/,/^\t\t\}/ s/^(\t+max:) [0-9]+$/\1 2/' '^\s+max: 2$'
   regler sophisticatedbackpacks-server.toml 's/(tooManyBackpacksSlowness =) true/\1 false/' 'tooManyBackpacksSlowness = false'
