@@ -773,6 +773,8 @@ async function tourChunky() {
   try { const t = await chunky.tour(enLignePrecedent.size, veille.plein); if (t) { await historique.noter('Chunky', 'Programme', t); direSurDiscord(`🗺️ ${t}`, 0x5865f2, 'commandes'); } } catch (e) { console.log('Chunky :', e.message); }
 }
 setInterval(tourChunky, 30000);
+// Joueurs absents : /afk ou 10 min sans rien faire (palma_quotidien.js). Sans notification, comme les arrivées.
+historique.surAbsent = e => { poster('discussion', () => ({ content: `${e.texte === 'oui' ? '💤' : '👋'} **${e.joueur.replace(/_/g, '\\_')}** est ${e.texte === 'oui' ? 'AFK' : 'de retour'}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications })); };
 // Vote accepté en jeu (palma_quotidien.js)
 let voteEnCours = false;
 historique.surVote = async e => {

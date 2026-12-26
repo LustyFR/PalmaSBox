@@ -50,6 +50,26 @@
     var voulue = gris ? 'dark_gray' : pack === null ? 'white' : String(pack.getColor().getName())
     if (String(t.getColor().getName()) !== voulue) cmd(s, 'team modify ' + t.getName() + ' color ' + voulue)
   }
+  function noter(p, oui) { console.info('[Absent] ' + p.username + (oui ? ' oui' : ' non')) } // lu par le bot (historique.js), qui l'annonce sur Discord
+  function revenir(s, p, v) {
+    noter(p, false)
+    v.absent = false; v.calme = 0; v.delai = 0
+    if (v.annonce) dire(s, '@a', [{ text: p.username + ' est de retour.', color: 'gray', italic: true }])
+    v.annonce = false
+  }
+  // /afk : absent tout de suite, annoncé à tous. Bouger ou refaire /afk pour revenir.
+  function afk(ctx) {
+    var p = ctx.source.player
+    if (!p) return 0
+    var s = p.server, v = suivis[String(p.getUuid())]
+    if (!v) return 0 // connecté depuis moins d'une seconde
+    if (v.absent) { revenir(s, p, v); teindre(s, p, false); return 1 }
+    v.absent = true; v.annonce = true; v.delai = 3
+    noter(p, true)
+    teindre(s, p, true)
+    dire(s, '@a', [{ text: p.username + ' est AFK.', color: 'gray', italic: true }])
+    return 1
+  }
   function suivreAbsents(s, l) {
     l.forEach(p => {
       var id = String(p.getUuid()), v = suivis[id]
@@ -57,12 +77,13 @@
       var marche = p.onGround() && !p.isPassenger() && !p.isInWater()
       var trace = [p.getYaw().toFixed(1), p.getPitch().toFixed(1), String(p.getLastActionTime())].join()
       var x = p.getX(), z = p.getZ()
-      if (!v) v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false }
+      if (!v) v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false, delai: 0, annonce: false }
       var bouge = trace !== v.trace || (marche && Math.abs(x - v.x) + Math.abs(z - v.z) > 0.15)
       v.trace = trace; v.x = x; v.z = z
+      if (v.delai > 0) { v.delai--; bouge = false } // juste après /afk : taper la commande compte comme une activité
       v.calme = bouge ? 0 : v.calme + 1
-      if (!v.absent && v.calme >= ABSENT) { v.absent = true; dire(s, p.username, [{ text: 'Tu es noté absent. Bouge pour revenir.', color: 'gray', italic: true }]) }
-      else if (v.absent && bouge) v.absent = false
+      if (!v.absent && v.calme >= ABSENT) { v.absent = true; noter(p, true); dire(s, p.username, [{ text: 'Tu es noté absent. Bouge pour revenir.', color: 'gray', italic: true }]) }
+      else if (v.absent && bouge) revenir(s, p, v)
       teindre(s, p, v.absent)
     })
     sommeil(s, l)
@@ -133,6 +154,7 @@
   }
   ServerEvents.commandRegistry(event => {
     var C = event.commands
+    event.register(C.literal('afk').executes(ctx => afk(ctx)))
     event.register(C.literal('voteredemarrage').executes(ctx => voter(ctx, 'oui'))
       .then(C.literal('oui').executes(ctx => voter(ctx, 'oui')))
       .then(C.literal('non').executes(ctx => voter(ctx, 'non'))))

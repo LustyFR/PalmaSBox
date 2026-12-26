@@ -139,6 +139,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Chunks d'équipe | `party_limit_mode: "sum"` : 500 protégés et 25 chargés **par membre**, additionnés (`config/ftbchunks-world.snbt`) |
 | Chunks hors ligne | `force_load_mode: "always"` : ils restent actifs quand tout le monde est déconnecté, sans limite de jours. En 1.21.1 le serveur ne se met pas en pause à vide |
 | Liste des joueurs (Tab) | `minecraft/kubejs-reglages/palma_reglages.js`, copié dans `data/kubejs/server_scripts/` (remis par `maj-palma.sh`). Joueurs groupés par équipe FTB, une couleur par équipe (`/palma couleur equipe` reste prioritaire, sauf « orange », la couleur par défaut du pack), adresse et lien Discord en bas. Équipes de scores `pr_*` = copies des `palma_*` du pack. **Pas de tableau à droite de l'écran ni de vie au-dessus des mobs** : refusés par Lusty (2026-12-23) |
+| Arrivées et départs en jeu | « + Pseudo » en vert, « − Pseudo » en rouge, comme sur Discord (2026-12-24). Petit mod serveur maison `minecraft/mod-presences/` (KubeJS ne peut pas changer ce message), rien à installer chez les joueurs. Le journal garde « joined the game », lu par le bot. Compilé dans `mods-reglages/` par `construire.sh` (Docker), copié dans `data/mods/` (remis par `maj-palma.sh`). Pris en compte au redémarrage |
 | Morts au-dessus des joueurs | `scoreboard objectives setdisplay below_name morts` (enregistré dans le monde) |
 | Position sur la carte | équipe et alliés seulement. L'alliance doit être faite **dans les deux sens** : chaque équipe décide qui voit ses joueurs. Tout le monde : `location_mode_override: true` dans `ftbchunks-world.snbt` |
 | Scripts KubeJS | **jamais de `/kubejs reload server-scripts` avec des joueurs** : les commandes `/palma` gardent l'ancienne copie des données et peuvent écraser les Palmes. Redémarrer à la place |
@@ -165,7 +166,7 @@ Dates à changer ensemble : `kubejs-reglages/palma_noel.js`, `bot/statuts.js` (`
 ### Fonctions du quotidien (depuis le 2026-12-24)
 **En jeu** (`kubejs-reglages/palma_quotidien.js`, réglages en haut du fichier) :
 - **Objets au sol** : à partir de 500, tous mondes réunis, annonce puis suppression 60 s plus tard. Ce qui est jeté après l'annonce reste.
-- **Absents** : 10 min sans rien faire = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`).
+- **Absents** : 10 min sans rien faire, ou `/afk` (tout le monde, annoncé dans le chat, retour en bougeant ou en refaisant `/afk`) = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`). Absences et retours sont aussi annoncés sur Discord, dans « discussion », sans notification : le script écrit `[Absent] pseudo oui|non` dans le journal, le bot le lit.
 - **`[item]`** (ou `[objet]`) dans le chat : montre l'objet en main, infobulle au survol. Le message n'est pas annulé, donc un joueur muet reste muet.
 - **`/voteredemarrage`** : accord de tous les présents en 60 s, sinon rien ; 15 min entre deux votes. Le script écrit `[Vote] pseudos` dans le journal, le bot prévient 30 s puis redémarre.
 

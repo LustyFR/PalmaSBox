@@ -124,7 +124,7 @@
     if (t % 40 === 0 && !quetesEnErreur) try { suivreQuetes(event.server) } catch (e) { quetesEnErreur = true; console.error('Palma, réglages : suivi des quêtes arrêté. ' + e) }
   })
   // Commandes tapées en jeu par un op : pour l'historique du panel. Jamais les messages privés ni les commandes de tous les jours.
-  var IGNOREES = ['msg', 'tell', 'w', 'r', 'reply', 'me', 'teammsg', 'tm', 'trigger', 'home', 'sethome', 'delhome', 'back', 'spawn', 'tpa', 'tpahere', 'tpaccept', 'tpdeny', 'rtp', 'help', 'list']
+  var IGNOREES = ['msg', 'tell', 'w', 'r', 'reply', 'me', 'teammsg', 'tm', 'trigger', 'home', 'sethome', 'delhome', 'back', 'spawn', 'tpa', 'tpahere', 'tpaccept', 'tpdeny', 'rtp', 'afk', 'help', 'list']
   var commandeEnErreur = false
   ServerEvents.command(event => {
     try {
