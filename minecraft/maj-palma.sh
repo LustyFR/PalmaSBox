@@ -93,7 +93,7 @@ NEO_AVANT=$(grep -m1 '^NEOFORGE_VERSION=' .env | cut -d= -f2-)
 VERSION_AVANT=$(grep -m1 '^PACK_VERSION=' .env | cut -d= -f2-)
 AJOUTS=$(comm -13 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" | sort)); RETRAITS=$(comm -23 <(ls data/mods | grep '\.jar$' | sort) <(ls "$NEUF/pack/mods" mods-reglages | sort))
 # Liste des mods changés : même nom sans le numéro de version = mis à jour
-sans_version() { sed -E 's/\.jar$//; s/[-_+ ]?\[?(mc|v|neoforge-|forge-)?[0-9]+\..*$//I' | tr A-Z a-z | sort -u; }
+sans_version() { sed -E 's/\.jar$//; s/^\[[^]]*\] *//; s/[-_+ ]?\[?(mc|v|neoforge-|forge-)?[0-9]+\..*$//I' | tr A-Z a-z | sort -u; }
 A=$(grep . <<<"$AJOUTS" | sans_version); B=$(grep . <<<"$RETRAITS" | sans_version)
 ligne() { local n; n=$(grep -c . <<<"$2"); [ "$n" -gt 0 ] && echo "$1 ($n) : $(grep . <<<"$2" | head -40 | paste -sd, | sed 's/,/, /g')$([ "$n" -gt 40 ] && echo …)"; }
 MODS=$(ligne "➕ Ajoutés" "$(comm -23 <(echo "$A") <(echo "$B"))"; ligne "🔁 Mis à jour" "$(comm -12 <(echo "$A") <(echo "$B"))"; ligne "➖ Retirés" "$(comm -13 <(echo "$A") <(echo "$B"))")
@@ -103,10 +103,12 @@ BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
-discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 2 minutes." $ORANGE ANNONCE
+discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 5 minutes." $ORANGE ANNONCE
 if ! r list | grep -q "There are 0 of"; then
-  dire "Mise à jour du modpack ($VERSION) dans 2 minutes. Mettez-vous à l'abri !"; sleep 60
-  dire "Mise à jour dans 1 minute !"; sleep 50; dire "Mise à jour dans 10 secondes !"; sleep 10
+  dire "Mise à jour du modpack ($VERSION) dans 5 minutes. Le serveur va fermer."; sleep 60
+  for m in 4 3 2; do dire "Mise à jour dans $m minutes."; sleep 60; done
+  dire "Mise à jour dans 1 minute ! Mettez-vous à l'abri."; sleep 30; dire "Mise à jour dans 30 secondes !"; sleep 20
+  for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
 fi
 DEBUT=$(date +%s)
 docker exec mc-sauvegardes backup now >/dev/null 2>&1

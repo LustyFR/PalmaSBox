@@ -224,7 +224,7 @@ Tant que CurseForge n'a pas validé Palma : `/maj` avec un lien (WeTransfer, Git
 Après chaque mise à jour, le **patch note** est publié tout seul : notes CurseForge des versions passées + mods ajoutés, mis à jour, retirés.
 `minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
 Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, le lien marche toujours).
-`maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (2 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
+`maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (compte à rebours de 5 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
 remet nos réglages, met à jour NeoForge et rouvre. Si le serveur ne démarre pas : retour automatique à la version d'avant (journal dans `~/maj/echec.log`).
 Versions installées : `PACK_VERSION` et `NEOFORGE_VERSION` dans `.env`. Refusé si ce n'est plus Minecraft 1.21.1 : à faire à la main.
 Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sans rien changer :
