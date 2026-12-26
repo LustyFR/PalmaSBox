@@ -221,17 +221,17 @@ Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484
 **Mettre à jour le pack** : `/maj` sur Discord prend la dernière version **CurseForge** (il lui faut un pack serveur avec « Server » dans le nom du fichier).
 Tant que CurseForge n'a pas validé Palma : `/maj` avec un lien (WeTransfer, GitHub ou `edge.forgecdn.net`, vers le zip **serveur** ou un transfert qui le contient).
 **À faire à la validation** : `CURSEFORGE_ID=<numéro du projet>` dans `~/minecraft/.env` (« Project ID » sur la page CurseForge). Rien d'autre.
-Après chaque mise à jour, le **patch note** est publié tout seul : notes CurseForge des versions passées + mods ajoutés, mis à jour, retirés.
+**Pas de patch note automatique** (demande de Lusty, 2026-12-26). `NOTES_MAJ="…"` en publie un écrit à la main ; `ESSAI=1` affiche les notes CurseForge et les mods changés, sans rien publier.
 `minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
 Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, le lien marche toujours).
-`maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (2 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
+`maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (compte à rebours de 5 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
 remet nos réglages, met à jour NeoForge et rouvre. Si le serveur ne démarre pas : retour automatique à la version d'avant (journal dans `~/maj/echec.log`).
 Versions installées : `PACK_VERSION` et `NEOFORGE_VERSION` dans `.env`. Refusé si ce n'est plus Minecraft 1.21.1 : à faire à la main.
 Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sans rien changer :
 ```bash
 ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'   # ou un lien
 ```
-Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. Par lien, `NOTES_MAJ="…"` ajoute un patch note.
+Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie.
 
 **Santé générale**
 ```bash
