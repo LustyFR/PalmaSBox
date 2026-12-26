@@ -2,16 +2,17 @@
 // Elle ne tourne que quand personne ne joue : pause dès qu'un joueur arrive, reprise 2 minutes après le départ du dernier, aussi après un redémarrage.
 // Chunky remplit la mémoire de Java : pause quand elle sature (veille.js redémarre alors le serveur). Lancée à la main, elle va jusqu'au bout ; le programme de nuit garde sa durée.
 import fs from 'node:fs/promises';
-export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End' };
+export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End', 'twilightforest:twilight_forest': 'Forêt du Crépuscule' };
 const refus = t => { throw Object.assign(new Error(t), { code: 400 }); };
 const entier = (v, min, max, nom) => { const n = Number(v); if (!Number.isInteger(n) || n < min || n > max) refus(`${nom} : un nombre entier de ${min} à ${max}.`); return n; };
 export const nbChunks = r => (2 * Math.ceil(r / 16) + 1) ** 2;
 
 export class Chunky {
   constructor({ rcon, etat = '/etat', data = '/data', maintenant = () => new Date(), joueurs = () => 0 }) {
-    Object.assign(this, { rcon, fichier: `${etat}/chunky.json`, data, maintenant, joueurs, videDepuis: null, d: { programme: null, seance: null }, occupe: null, dernier: null });
+    Object.assign(this, { rcon, fichier: `${etat}/chunky.json`, data, maintenant, joueurs, videDepuis: null, d: { programme: null, seance: null, file: [] }, occupe: null, dernier: null });
   }
   async charger() { try { this.d = { programme: null, seance: null, ...JSON.parse(await fs.readFile(this.fichier, 'utf8')) }; } catch {}
+    this.d.file ??= []; // zones à faire l'une après l'autre, serveur vide : { monde, x, z, rayon }. Écrite à la main dans chunky.json, bot arrêté
     if (this.d.seance && !this.d.seance.auto) this.d.seance.fin = null; } // séance à la main d'avant le 2026-12-24 : elle avait une durée
   garder() { return fs.writeFile(this.fichier, JSON.stringify(this.d)); }
   async tache(monde) { // ce que Chunky a écrit à la pause, à l'arrêt ou à la fin
@@ -89,7 +90,7 @@ export class Chunky {
     return this.seul(async () => {
       const s = this.d.seance, f = this.fenetre(), n = this.maintenant().getTime();
       if (joueurs > 0) this.videDepuis = null; else this.videDepuis ??= n;
-      if (!s && !f) return null;
+      if (!s && !f && !this.d.file.length) return null;
       const a = await this.enCours();
       if (s?.fin && n >= s.fin) { if (a) await this.pause(a.monde); this.d.seance = null; await this.garder(); return 'Pré-génération en pause : fin de la séance.'; }
       if (a && (joueurs > 0 || sature)) { await this.rcon(`chunky pause ${a.monde}`); console.log(`Pré-génération en pause : ${joueurs > 0 ? 'un joueur est arrivé' : 'mémoire presque pleine'}`); return null; }
@@ -98,6 +99,12 @@ export class Chunky {
         if (!t || t.fini) { this.d.seance = null; await this.garder(); return null; }
         if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
         await this.rcon(`chunky continue ${s.monde}`); console.log('Pré-génération reprise : le serveur est vide'); return null;
+      }
+      if (!s && !a && this.d.file.length) { // zone suivante de la file
+        if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
+        const z = this.zone(this.d.file[0]); await this.demarrer(z); this.d.file.shift();
+        this.d.seance = { ...z, par: 'la file', fin: null, auto: false }; await this.garder();
+        console.log(`Pré-génération : ${MONDES[z.monde]} ${z.x} ${z.z}, rayon ${z.rayon}. Encore ${this.d.file.length} zone(s) après`); return null;
       }
       if (sature || a || !f || joueurs > 0 || this.d.saut === f.debut) return null; // saut : mise en pause à la main cette nuit
       const p = this.d.programme, t = await this.tache(p.monde), meme = t && t.rayon === p.rayon && t.x === p.x && t.z === p.z;

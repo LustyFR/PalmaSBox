@@ -4,9 +4,9 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "palma_presences"
-version = "1.0.0"
-displayName = "Palma : arrivées et départs"
-description = "Affiche + et − à la place des messages de connexion. Serveur seulement."
+version = "1.1.0"
+displayName = "Palma : arrivées, départs et mode admin"
+description = "Affiche + et − à la place des messages de connexion, et ajoute /admin. Serveur seulement."
 
 [[mixins]]
 config = "palma_presences.mixins.json"
