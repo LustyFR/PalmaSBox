@@ -71,6 +71,7 @@ public class PalmaServeur {
         garde(j).putLong(DEBUT, System.currentTimeMillis());
         activer(j);
         noter(j, "est passé en mode admin");
+        annoncer(j, "est passé en mode admin");
         dire(j, "Mode admin activé : créatif, vol, invisible, terrains protégés ouverts. /admin pour arrêter.", ChatFormatting.GREEN);
     }
 
@@ -87,6 +88,7 @@ public class PalmaServeur {
     private static void quitter(ServerPlayer j) {
         GameType avant = GameType.byName(garde(j).getString(CLE), GameType.SURVIVAL);
         if (!avant.isSurvival()) avant = GameType.SURVIVAL; // créatif et spectateur : seulement en mode admin
+        if (garde(j).contains(CLE)) annoncer(j, "a quitté le mode admin");
         noter(j, garde(j).contains(CLE) ? "a quitté le mode admin" + duree(j) : "a été remis en survie (opérateur hors mode admin)");
         garde(j).remove(CLE);
         garde(j).remove(DEBUT);
@@ -109,6 +111,7 @@ public class PalmaServeur {
         if (!operateur(j)) { quitter(j); return; }
         activer(j);
         noter(j, "s'est connecté en mode admin");
+        annoncer(j, "s'est connecté en mode admin");
         dire(j, "Tu es toujours en mode admin. /admin pour arrêter.", ChatFormatting.GREEN);
     }
 
@@ -116,6 +119,12 @@ public class PalmaServeur {
     private static void rafraichir(ServerPlayer j) { j.serverLevel().getChunkSource().move(j); }
 
     private static void terrains(ServerPlayer j, boolean ouverts) { if (ModList.get().isLoaded("ftbchunks")) Terrains.ouvrir(j.getUUID(), ouverts); }
+
+    // Aux autres joueurs, en jeu seulement : ni le journal, ni Discord
+    private static void annoncer(ServerPlayer j, String quoi) {
+        Component m = Component.literal("[Admin] ").withStyle(ChatFormatting.RED).append(Component.literal(j.getScoreboardName() + " " + quoi + ".").withStyle(ChatFormatting.GRAY));
+        for (ServerPlayer autre : j.server.getPlayerList().getPlayers()) if (autre != j) autre.sendSystemMessage(m);
+    }
 
     private static void dire(ServerPlayer j, String texte, ChatFormatting couleur) {
         j.sendSystemMessage(Component.literal("[Admin] ").withStyle(ChatFormatting.RED).append(Component.literal(texte).withStyle(couleur)));
