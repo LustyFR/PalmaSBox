@@ -132,6 +132,7 @@ cp -r "$NEUF/pack/config/." data/config/
 (cd "$NEUF/pack" && find config -type f) | sort > pack-config.neuf
 [ -f "$NEUF/pack/server-icon.png" ] && cp "$NEUF/pack/server-icon.png" data/
 ALERTES=$(reglages)
+for f in mods-reglages/*.jar; do [ -f "data/mods/$(basename "$f")" ] || ALERTES+=$'\n'"⚠️ Notre mod \`$(basename "$f")\` n'est pas sur le serveur (tchat, mode admin)."; done
 chown -R 1000:1000 data/mods data/kubejs data/config
 timeout 120 python3 traductions/generer.py || echo "Attention : titres français des succès pas mis à jour."
 env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"

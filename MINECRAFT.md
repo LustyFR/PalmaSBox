@@ -237,11 +237,11 @@ ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compos
 ```
 Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484 », « Commandes enregistrées », « Guide mis à jour ».
 
-**Mettre à jour le pack** : `/maj` sur Discord ou le bouton du panel. **Seule source : CurseForge** (demande de Lusty, 2026-12-27), dernière version publiée ; il lui faut un pack serveur avec « Server » dans le nom du fichier. Le champ « lien » a été retiré.
+**Mettre à jour le pack** : **automatique** dès que CurseForge a validé une version et son pack serveur (demande de Lusty, 2026-12-28). À la main : `/maj` sur Discord ou le bouton du panel. **Seule source : CurseForge** (demande de Lusty, 2026-12-27), dernière version publiée ; il lui faut un pack serveur avec « Server » dans le nom du fichier. Le champ « lien » a été retiré.
 Secours si CurseForge est en panne, à la main seulement : `sudo ./maj-palma.sh <lien https du zip serveur>`.
 **Palma Tchat** n'est pas dans le modpack : chaque joueur l'ajoute lui-même dans son dossier `mods` (projet CurseForge 1908577), et vérifie qu'il y est encore après une mise à jour du pack. Jamais sur le serveur.
 **Pas de patch note automatique** (demande de Lusty, 2026-12-26). `NOTES_MAJ="…"` en publie un écrit à la main ; `ESSAI=1` affiche les notes CurseForge et les mods changés, sans rien publier.
-`minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
+`minecraft-verif-pack.timer` (toutes les 10 min, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois, puis lance la mise à jour par le même chemin que `/maj` (3 essais au plus, un par heure ; aucun de plus si le serveur n'a pas démarré avec elle). `MAJ_AUTO=non` dans `.env` : annonce seulement. Jamais de retour à une version plus ancienne.
 Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, il reste le lien à la main).
 `maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (compte à rebours de 5 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
 remet nos réglages, met à jour NeoForge et rouvre. Si le serveur ne démarre pas : retour automatique à la version d'avant (journal dans `~/maj/echec.log`).
