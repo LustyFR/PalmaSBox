@@ -8,11 +8,11 @@ export const PHRASES = [
   '🎣 Pêche depuis le ponton', '🚀 Prépare la fusée', '💾 Veille sur les sauvegardes', '🥕 Négocie avec les villageois', '🧭 Cherche le nord',
   '🏆 Met à jour les classements', '🐔 Court après une poule',
 ];
-// Fêtes, toutes seules chaque année (mêmes dates que palma_noel.js, fuseau du conteneur) : Noël du 1er au 27 décembre, Nouvel An les 31 décembre et 1er janvier (dans le jeu : Nouvel An seulement)
+// Fêtes, toutes seules chaque année (mêmes dates que palma_noel.js, fuseau du conteneur) : Noël du 1er au 26 décembre (rien dans le jeu), Nouvel An du 27 décembre au 1er janvier
 export function fete(d = new Date()) {
   const mois = d.getMonth() + 1, jour = d.getDate();
-  if (mois === 12 && jour <= 27) return { noel: true, code: 'noel', signe: '❄️', couleur: 0xc8323c, titre: jour === 24 ? 'Joyeux réveillon' : jour === 25 ? 'Joyeux Noël' : 'Joyeuses fêtes' };
-  if (mois === 12 && jour === 31) return { noel: false, code: 'an', signe: '🎆', couleur: 0x9b6bff, titre: `Bonne année ${d.getFullYear() + 1}` };
+  if (mois === 12 && jour <= 26) return { noel: true, code: 'noel', signe: '❄️', couleur: 0xc8323c, titre: jour === 24 ? 'Joyeux réveillon' : jour === 25 ? 'Joyeux Noël' : 'Joyeuses fêtes' };
+  if (mois === 12) return { noel: false, code: 'an', signe: '🎆', couleur: 0x9b6bff, titre: `${jour === 31 ? 'Bonne année' : 'Bientôt'} ${d.getFullYear() + 1}` };
   if (mois === 1 && jour === 1) return { noel: false, code: 'an', signe: '🎆', couleur: 0x9b6bff, titre: `Bonne année ${d.getFullYear()}` };
   return null;
 }

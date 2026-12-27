@@ -1,6 +1,7 @@
 // Nouvel An (demande de Lusty), tout seul chaque année, les 31 décembre et 1er janvier seulement :
 //   à la connexion : feu d'artifice, « Bonne année » à l'écran et dans le chat, petit air. Décompte le 31 à 23 h 59 min 50, puis bouquet jusqu'à 0 h 05.
 //   Message de la liste des serveurs aussi. La liste des joueurs (Tab) est dans palma_reglages.js.
+//   Du 27 au 30 décembre : seulement « Bientôt 20xx » dans la liste des serveurs et dans Tab.
 // Plus de neige ni de feux en continu depuis le 2026-12-27.
 // Les fusées explosent loin des joueurs : leur explosion blesse à moins de 5 blocs.
 (function () {
@@ -8,10 +9,11 @@
   var SOL = Java.loadClass(MC + 'world.level.levelgen.Heightmap$Types').MOTION_BLOCKING
   var MONDES = ['minecraft:overworld', 'twilightforest:twilight_forest', 'aether:the_aether']
 
-  // null hors saison, sinon { titre, detail }
+  // null hors saison, sinon { titre, detail, bientot }
   function fete() {
     var d = new Date(), mois = d.getMonth() + 1, jour = d.getDate()
     if (mois === 12 && jour === 31) return { titre: 'Bonne année ' + (d.getFullYear() + 1), detail: 'Rendez-vous à minuit' }
+    if (mois === 12 && jour > 26) return { titre: 'Bientôt ' + (d.getFullYear() + 1), detail: 'Rendez-vous le 31 à minuit', bientot: true }
     if (mois === 1 && jour === 1) return { titre: 'Bonne année ' + d.getFullYear(), detail: 'Santé, bonheur et diamants' }
     return null
   }
@@ -64,7 +66,7 @@
   var AN = [[0, 6], [8, 11], [18, 11], [22, 11], [30, 15], [38, 13], [48, 11], [52, 13], [60, 15], [68, 11], [78, 11], [82, 15], [90, 18], [98, 20]] // « Ce n'est qu'un au revoir »
   function accueillir(serveur, nom) {
     var f = fete()
-    if (!f) return
+    if (!f || f.bientot) return
     var c = t => { serveur.runCommandSilent(t) }
     c('title ' + nom + ' times 10 80 20')
     c('title ' + nom + ' subtitle ' + JSON.stringify({ text: f.detail, color: 'white' }))

@@ -868,10 +868,10 @@ if (!DISCORD_TOKEN) {
     };
     phrase(); setInterval(phrase, 60000);
     // Fêtes : salons, profil du bot et guide changent d'eux-mêmes (essai toutes les 10 min)
-    let theme = fete()?.code;
+    let theme = fete()?.titre;
     const decorer = async () => {
       await habiller(c, salon.guild.id).catch(e => console.log('Fêtes :', e.message));
-      if (fete()?.code !== theme) { theme = fete()?.code; await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message)); }
+      if (fete()?.titre !== theme) { theme = fete()?.titre; await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message)); }
     };
     decorer(); setInterval(decorer, 600000);
     const boucle = () => majStatut(c).catch(e => console.log('Statut :', e.message));
