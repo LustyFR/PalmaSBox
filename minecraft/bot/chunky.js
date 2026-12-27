@@ -2,7 +2,7 @@
 // Elle ne tourne que quand personne ne joue : pause dès qu'un joueur arrive, reprise 2 minutes après le départ du dernier, aussi après un redémarrage.
 // Chunky remplit la mémoire de Java : pause quand elle sature (veille.js redémarre alors le serveur). Lancée à la main, elle va jusqu'au bout ; le programme de nuit garde sa durée.
 import fs from 'node:fs/promises';
-export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End', 'twilightforest:twilight_forest': 'Forêt du Crépuscule' };
+export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End', 'twilightforest:twilight_forest': 'Forêt du Crépuscule', 'palma:mine': 'Mine (/warp mine)' };
 const refus = t => { throw Object.assign(new Error(t), { code: 400 }); };
 const entier = (v, min, max, nom) => { const n = Number(v); if (!Number.isInteger(n) || n < min || n > max) refus(`${nom} : un nombre entier de ${min} à ${max}.`); return n; };
 export const nbChunks = r => (2 * Math.ceil(r / 16) + 1) ** 2;
