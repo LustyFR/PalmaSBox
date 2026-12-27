@@ -61,6 +61,13 @@ public class Tchat {
         return pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()); // le clic propose toujours de lui écrire
     }
 
+    /** Le pseudo de Lusty comme sur son logo : « Lusty » en blanc, « FR » en bleu électrique, en gras. */
+    private static final String LOGO = "LustyFR";
+    private static MutableComponent logo() {
+        return Component.empty().append(Component.literal("Lusty").withStyle(s -> s.withColor(0xF4F8FF).withBold(true)))
+            .append(Component.literal("FR").withStyle(s -> s.withColor(0x2E7BFF).withBold(true)));
+    }
+
     /** Couleur choisie avec /palma couleur : NeoForge la pose sur un morceau du nom, pas sur le nom entier. */
     private static TextColor couleur(Component nom, String pseudo) {
         for (Component c : nom.toFlatList()) if (c.getStyle().getColor() != null && c.getString().equals(pseudo)) return c.getStyle().getColor();
@@ -87,7 +94,7 @@ public class Tchat {
         ServerPlayer a = lecteur.server.getPlayerList().getPlayerByName(pseudo);
         String equipe = a == null ? null : Equipes.nom(a.getUUID());
         TextColor teinte = couleur(type.name(), pseudo);
-        MutableComponent nom = Component.literal(pseudo).withStyle(type.name().getStyle()).withStyle(s -> s.withColor(teinte))
+        MutableComponent nom = (LOGO.equals(pseudo) ? logo() : Component.literal(pseudo)).withStyle(type.name().getStyle()).withStyle(s -> s.withColor(teinte))
             .withStyle(s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal((equipe == null ? "" : "Équipe : " + equipe + "\n") + "Clique pour lui écrire en privé"))));
         if (a != null && PalmaServeur.estAdmin(a.getUUID()))
             nom = Component.empty().withStyle(s -> s.withInsertion(pseudo)).append(Component.literal("[Admin] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)).append(nom);
