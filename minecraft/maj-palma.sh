@@ -1,6 +1,6 @@
 #!/bin/bash
-# Met à jour le serveur Palma (mods, config, kubejs et NeoForge) depuis CurseForge ou un lien vers le zip serveur. Lancé par /maj sur Discord (bot-demandes.sh).
-# Usage : sudo ./maj-palma.sh curseforge | <lien https>      ESSAI=1 : télécharge et contrôle seulement, sans toucher au serveur.
+# Met à jour le serveur Palma (mods, config, kubejs et NeoForge) depuis CurseForge. Lancé par /maj sur Discord ou le panel (bot-demandes.sh).
+# Usage : sudo ./maj-palma.sh curseforge   (secours, à la main seulement : un lien https vers le zip serveur)      ESSAI=1 : télécharge et contrôle seulement, sans toucher au serveur.
 # Étapes : télécharger et contrôler → prévenir → sauvegarder → fermer → remplacer → relancer. Si le serveur ne redémarre pas, retour à la version d'avant.
 set -u   # pas de pipefail : « tar | grep -q » échouerait à tort
 BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, T et VERROU : seulement pour les tests
@@ -41,15 +41,15 @@ FICHIER=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main
 URL="$LIEN"; NOM=""
 if [ "$LIEN" = curseforge ]; then
   CF=$(env_lire CURSEFORGE_ID)
-  [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas encore relié à CurseForge. En attendant : \`/maj\`, puis colle le lien du zip serveur dans le formulaire."
-  VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard, ou donnez un lien."
+  [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas relié à CurseForge (\`CURSEFORGE_ID\` vide dans \`.env\`)."
+  VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard."
   FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
   VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")
   if cf_deja "$FICHIER" "$VERSION"; then
     [ -z "$ESSAI" ] && [ "$VERSION" = "$(env_lire PACK_VERSION)" ] && env_ecrire PACK_FICHIER "$FICHIER"
     discord "👍 Le serveur est déjà à jour (**$(env_lire PACK_VERSION)**, dernière version CurseForge : $VERSION). Rien n'a été modifié."; exit 0
   fi
-  SERVEUR=$(cf_serveur "$CF" "$FICHIER"); [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom), ou donnez un lien."
+  SERVEUR=$(cf_serveur "$CF" "$FICHIER"); [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom)."
   URL="$CF_API/$CF/files/$SERVEUR/download"
   # notes de toutes les versions depuis celle installée (5 max) ; seulement la dernière si on ne connaît pas l'installée
   for v in $(jq -r --argjson i "$(env_lire PACK_FICHIER | grep -E '^[0-9]+$' || echo $((FICHIER - 1)))" '[.[] | select(.id > $i)][:5][] | .id' <<<"$VERSIONS"); do
