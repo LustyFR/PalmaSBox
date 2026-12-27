@@ -5,9 +5,9 @@
 r() { docker exec mc rcon-cli "$1" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
 dire() { r "tellraw @a $(printf '{"text":"[Serveur] %s","color":"gold"}' "$1")" >/dev/null; }
 
-icone() { # icône de la liste des serveurs : fêtes (mêmes dates que palma_noel.js), sinon celle du pack. Lue par le jeu au démarrage.
+icone() { # icône de la liste des serveurs : fêtes (mêmes dates que bot/statuts.js), sinon celle du pack. Lue par le jeu au démarrage.
   cd /home/debian/minecraft || return; local t="" i=data/server-icon.png
-  case "$(TZ=Europe/Brussels date +%m%d)" in 120?|121?|122[0-7]) t=noel ;; 123?|010[12]) t=an ;; esac
+  case "$(TZ=Europe/Brussels date +%m%d)" in 120?|121?|122[0-6]) t=noel ;; 122?|123?|0101) t=an ;; esac
   if [ -n "$t" ]; then
     cmp -s $i bot/public/icone-noel.png || cmp -s $i bot/public/icone-an.png || cp -p $i icone-du-pack.png
     cat "bot/public/icone-$t.png" > $i

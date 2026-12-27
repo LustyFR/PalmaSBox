@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "be.lusty.tchat.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ChatComponentMixin", "ChatScreenMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
