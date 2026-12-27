@@ -2,6 +2,7 @@ package be.lusty.palma.mixin;
 
 import be.lusty.palma.Tchat;
 import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,5 +12,5 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(ServerPlayer.class)
 public class MessagesMixin {
     @ModifyVariable(method = "sendChatMessage", at = @At("HEAD"), argsOnly = true)
-    private ChatType.Bound palma$leger(ChatType.Bound type) { return Tchat.leger((ServerPlayer) (Object) this, type); }
+    private ChatType.Bound palma$leger(ChatType.Bound type, OutgoingChatMessage message) { return Tchat.leger((ServerPlayer) (Object) this, type, message.content().getString()); }
 }

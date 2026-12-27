@@ -394,6 +394,7 @@ function embedsAide() {
       .addFields(
         { name: 'Choisir ce que tu reçois : /tchat', value: 'Clique sur une ligne pour l\'afficher ou la masquer : succès des autres, quêtes terminées, arrivées et départs, absences. Ton choix est gardé. Tes propres succès, les quêtes de ton équipe, les joueurs et les messages du serveur restent toujours visibles.' },
         { name: 'Trier la vue : les onglets (mod Palma Tchat)', value: 'Ouvre le tchat et clique sur un onglet, ou fais `Ctrl + Tab`. \n**Joueurs** : discussions, Discord, arrivées et départs\n**Succès** : succès et quêtes\n**Serveur** : annonces, absences et le reste\nLe chiffre compte les messages pas encore lus. L\'onglet reste actif quand tu fermes le tchat, et rien n\'est perdu.' },
+        { name: 'Écrire en privé', value: '`/msg <joueur> <message>`, ou clique sur un pseudo dans le tchat. Les messages privés sont en rose (✉), avec un petit son, et restent visibles dans tous les onglets. Si quelqu\'un cite ton pseudo, son message s\'affiche en doré.' },
         { name: 'Lire les messages', value: '★ un joueur a obtenu un succès\n✔ une équipe a terminé une quête\n**+** et **−** quelqu\'un arrive ou part\nPasse la souris sur un titre pour voir la description.' },
         { name: 'Taille et largeur', value: 'Dans le jeu : Options, puis Paramètres du chat.' }),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')

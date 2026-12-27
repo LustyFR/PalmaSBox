@@ -3,6 +3,9 @@ package be.lusty.palma;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.ClickEvent;
@@ -12,6 +15,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -23,7 +28,6 @@ public class Tchat {
     private static final String[][] CHOIX = {
         {"succes", "Succès des autres"}, {"quetes", "Quêtes terminées"}, {"arrivees", "Arrivées et départs"}, {"absences", "Absences (AFK)"}};
 
-    private static final ResourceKey<ChatType> FORMAT = ResourceKey.create(Registries.CHAT_TYPE, ResourceLocation.fromNamespaceAndPath("palma_serveur", "tchat"));
     // Phrases de palma_ile.js (q_fini et q_porte, en français et en anglais)
     private static final String[] MARQUES = {" a terminé la quête ", " a ouvert une nouvelle porte : ", " has completed the quest ", " has opened a new gate: "};
 
@@ -47,11 +51,31 @@ public class Tchat {
 
     public static boolean cache(ServerPlayer j, String nom) { return j.getTags().contains("sans_" + nom); }
 
+    private static Optional<Holder.Reference<ChatType>> format(ServerPlayer j, String nom) {
+        return j.registryAccess().registryOrThrow(Registries.CHAT_TYPE).getHolder(ResourceKey.create(Registries.CHAT_TYPE, ResourceLocation.fromNamespaceAndPath("palma_serveur", nom)));
+    }
+    private static void sonner(ServerPlayer j) { j.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.7f, 1.6f); }
+    private static Component sansEquipe(Component nom) {
+        String pseudo = nom.getStyle().getInsertion();
+        return pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()); // le clic propose toujours de lui écrire
+    }
+
     /** Même message, sans l'équipe ni les chevrons : le pseudo garde sa couleur, l'équipe se lit au survol. « [Admin] » reste. */
-    public static ChatType.Bound leger(ServerPlayer lecteur, ChatType.Bound type) {
+    public static ChatType.Bound leger(ServerPlayer lecteur, ChatType.Bound type, String texte) {
+        // Messages privés : en rose, avec un son pour qui le reçoit
+        boolean recu = type.chatType().is(ChatType.MSG_COMMAND_INCOMING);
+        if (recu || type.chatType().is(ChatType.MSG_COMMAND_OUTGOING)) {
+            if (recu) sonner(lecteur);
+            var prive = format(lecteur, recu ? "prive_recu" : "prive_envoye");
+            return prive.isEmpty() ? type : new ChatType.Bound(prive.get(), sansEquipe(type.name()), type.targetName().map(Tchat::sansEquipe));
+        }
         String pseudo = type.name().getStyle().getInsertion();
         if (!type.chatType().is(ChatType.CHAT) || pseudo == null) return type;
-        var format = lecteur.registryAccess().registryOrThrow(Registries.CHAT_TYPE).getHolder(FORMAT);
+        // Son pseudo cité par quelqu'un d'autre : en doré, avec un son
+        String moi = lecteur.getScoreboardName();
+        boolean cite = !moi.equals(pseudo) && Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(moi) + "(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE).matcher(texte).find();
+        if (cite) sonner(lecteur);
+        var format = format(lecteur, cite ? "mention" : "tchat");
         if (format.isEmpty()) return type;
         ServerPlayer a = lecteur.server.getPlayerList().getPlayerByName(pseudo);
         String equipe = a == null ? null : Equipes.nom(a.getUUID());

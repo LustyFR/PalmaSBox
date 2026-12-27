@@ -51,7 +51,7 @@ public class PalmaTchat {
 
     public static void recu(Component message) {
         Onglet o = Onglet.de(message);
-        if (o != vue && !deMoi(message)) o.nonLus++;
+        if (o != vue && !deMoi(message) && !(vue != Onglet.TOUT && Onglet.prive(message))) o.nonLus++;
     }
 
     private static boolean deMoi(Component m) {

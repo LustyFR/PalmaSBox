@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ChatComponentMixin {
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
     private void palma$trier(GuiMessage m, CallbackInfo i) {
-        if (PalmaTchat.vue != Onglet.TOUT && Onglet.de(m.content()) != PalmaTchat.vue) i.cancel();
+        if (PalmaTchat.vue != Onglet.TOUT && Onglet.de(m.content()) != PalmaTchat.vue && !Onglet.prive(m.content())) i.cancel();
     }
 
     @Inject(method = "addMessageToQueue", at = @At("HEAD"))
