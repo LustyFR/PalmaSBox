@@ -12,6 +12,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -60,6 +61,12 @@ public class Tchat {
         return pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()); // le clic propose toujours de lui écrire
     }
 
+    /** Couleur choisie avec /palma couleur : NeoForge la pose sur un morceau du nom, pas sur le nom entier. */
+    private static TextColor couleur(Component nom, String pseudo) {
+        for (Component c : nom.toFlatList()) if (c.getStyle().getColor() != null && c.getString().equals(pseudo)) return c.getStyle().getColor();
+        return nom.getStyle().getColor();
+    }
+
     /** Même message, sans l'équipe ni les chevrons : le pseudo garde sa couleur, l'équipe se lit au survol. « [Admin] » reste. */
     public static ChatType.Bound leger(ServerPlayer lecteur, ChatType.Bound type, String texte) {
         // Messages privés : en rose, avec un son pour qui le reçoit
@@ -79,7 +86,8 @@ public class Tchat {
         if (format.isEmpty()) return type;
         ServerPlayer a = lecteur.server.getPlayerList().getPlayerByName(pseudo);
         String equipe = a == null ? null : Equipes.nom(a.getUUID());
-        MutableComponent nom = Component.literal(pseudo).withStyle(type.name().getStyle())
+        TextColor teinte = couleur(type.name(), pseudo);
+        MutableComponent nom = Component.literal(pseudo).withStyle(type.name().getStyle()).withStyle(s -> s.withColor(teinte))
             .withStyle(s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal((equipe == null ? "" : "Équipe : " + equipe + "\n") + "Clique pour lui écrire en privé"))));
         if (a != null && PalmaServeur.estAdmin(a.getUUID()))
             nom = Component.empty().withStyle(s -> s.withInsertion(pseudo)).append(Component.literal("[Admin] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)).append(nom);
