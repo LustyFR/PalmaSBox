@@ -122,7 +122,7 @@ public class PalmaServeur {
 
     // Aux autres joueurs, en jeu seulement : ni le journal, ni Discord
     private static void annoncer(ServerPlayer j, String quoi) {
-        Component m = Component.literal("[Admin] ").withStyle(ChatFormatting.RED).append(Component.literal(j.getScoreboardName() + " " + quoi + ".").withStyle(ChatFormatting.GRAY));
+        Component m = Component.literal("[Admin] ").withStyle(ChatFormatting.RED).append(Tchat.pseudo(j.getScoreboardName()).withStyle(ChatFormatting.GRAY)).append(Component.literal(" " + quoi + ".").withStyle(ChatFormatting.GRAY));
         for (ServerPlayer autre : j.server.getPlayerList().getPlayers()) if (autre != j) autre.sendSystemMessage(m);
     }
 

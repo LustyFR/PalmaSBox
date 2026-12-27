@@ -14,6 +14,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.lwjgl.glfw.GLFW;
 
 // Onglets du tchat, chez le joueur seulement : rien n'est perdu, seule la vue est triée.
@@ -37,6 +38,12 @@ public class PalmaTchat {
             int n = Onglet.values().length, pas = (e.getModifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? n - 1 : 1;
             choisir(Onglet.values()[(vue.ordinal() + pas) % n]);
             e.setCanceled(true);
+        });
+        // Au-dessus de la tête, le serveur ne peut poser que 16 couleurs : le nom de Lusty reprend ici celles de son logo (Tchat.logo du mod serveur)
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.NameFormat e) -> {
+            if ("LustyFR".equals(e.getEntity().getGameProfile().getName())) e.setDisplayname(Component.empty()
+                .append(Component.literal("Lusty").withStyle(s -> s.withColor(0xF4F8FF).withBold(true)))
+                .append(Component.literal("FR").withStyle(s -> s.withColor(0x2E7BFF).withBold(true))));
         });
         // Autre serveur ou autre monde : on repart de « Tout »
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { vue = Onglet.TOUT; for (Onglet o : Onglet.values()) o.nonLus = 0; });

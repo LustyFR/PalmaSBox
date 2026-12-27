@@ -12,6 +12,7 @@ export class Chunky {
     Object.assign(this, { rcon, fichier: `${etat}/chunky.json`, data, maintenant, joueurs, videDepuis: null, d: { programme: null, seance: null, file: [] }, occupe: null, dernier: null });
   }
   async charger() { try { this.d = { programme: null, seance: null, ...JSON.parse(await fs.readFile(this.fichier, 'utf8')) }; } catch {}
+    this.d.faites ??= []; // zones de la file déjà terminées, pour le panel
     this.d.file ??= []; // zones à faire l'une après l'autre, serveur vide : { monde, x, z, rayon }. Écrite à la main dans chunky.json, bot arrêté
     if (this.d.seance && !this.d.seance.auto) this.d.seance.fin = null; } // séance à la main d'avant le 2026-12-24 : elle avait une durée
   garder() { return fs.writeFile(this.fichier, JSON.stringify(this.d)); }
@@ -43,7 +44,8 @@ export class Chunky {
     const z = actif ? (s?.monde === actif.monde ? s : taches.find(t => t.monde === actif.monde)) : null;
     return { joignable, mondes: MONDES, seance: s ? { par: s.par, fin: s.fin, attente: !actif, monde: s.monde } : null,
       actif: actif && { ...actif, rayon: z?.rayon ?? null, x: z?.x ?? null, z: z?.z ?? null, total: z?.rayon ? nbChunks(z.rayon) : actif.pct ? Math.round(actif.faits / actif.pct * 100) : null },
-      taches: taches.filter(t => t.monde !== actif?.monde), programme: this.d.programme && { ...this.d.programme, prochain: this.prochain(), ouverte: !!this.fenetre() } };
+      taches: taches.filter(t => t.monde !== actif?.monde), file: this.d.file.map(z => ({ ...z, total: nbChunks(z.rayon) })), faites: this.d.faites ?? [],
+      programme: this.d.programme && { ...this.d.programme, prochain: this.prochain(), ouverte: !!this.fenetre() } };
   }
   zone(b) {
     if (!Object.hasOwn(MONDES, b.monde ?? '')) refus('Monde inconnu.');
@@ -96,7 +98,7 @@ export class Chunky {
       if (a && (joueurs > 0 || sature)) { await this.rcon(`chunky pause ${a.monde}`); console.log(`Pré-génération en pause : ${joueurs > 0 ? 'un joueur est arrivé' : 'mémoire presque pleine'}`); return null; }
       if (s && !a) { // finie, en pause, ou serveur redémarré
         const t = await this.tache(s.monde), meme = t && t.x === s.x && t.z === s.z && t.rayon === s.rayon; // autre zone, ou rien d'écrit : serveur planté avant la première pause
-        if (meme && t.fini) { this.d.seance = null; await this.garder(); return null; }
+        if (meme && t.fini) { if (s.par === 'la file') this.d.faites = [...(this.d.faites ?? []), { monde: s.monde, x: s.x, z: s.z, rayon: s.rayon, total: t.total, quand: n }].slice(-20); this.d.seance = null; await this.garder(); return null; }
         if (joueurs > 0 || sature || n - this.videDepuis < 12e4) return null;
         if (meme) await this.rcon(`chunky continue ${s.monde}`); else await this.demarrer(s); // les chunks déjà faits sont passés
         console.log(`Pré-génération ${meme ? 'reprise' : 'relancée'} : le serveur est vide`); return null;
