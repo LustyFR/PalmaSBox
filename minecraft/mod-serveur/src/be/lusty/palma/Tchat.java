@@ -21,6 +21,8 @@ import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // /tchat : chacun choisit ce qu'il voit. Un choix coupé pose l'étiquette « sans_<nom> » sur le joueur : AnnoncesMixin la lit,
 // les scripts et le bot écrivent à @a[tag=!sans_<nom>]. Les messages des joueurs, du serveur et ses propres succès restent toujours.
@@ -46,6 +48,17 @@ public class Tchat {
             }));
             e.getDispatcher().register(c);
         });
+        // Le nom de Lusty partout où le jeu l'affiche (morts, succès, arrivées, commandes)
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.NameFormat e) -> { if (LOGO.equals(e.getEntity().getGameProfile().getName())) e.setDisplayname(logo()); });
+        // Liste Tab : un nom posé ici remplace l'équipe, on la remet donc devant. Absent (AFK) : rien, il reste gris comme les autres
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.TabListNameFormat e) -> {
+            if (!LOGO.equals(e.getEntity().getGameProfile().getName())) return;
+            var equipe = e.getEntity().getTeam();
+            if (equipe == null) e.setDisplayName(logo());
+            else if (!equipe.getPlayerPrefix().getString().startsWith("[AFK]")) e.setDisplayName(equipe.getFormattedName(logo()));
+        });
+        // L'équipe, [Admin] et [AFK] changent sans prévenir : on relit chaque seconde, rien n'est envoyé si c'est pareil
+        NeoForge.EVENT_BUS.addListener((PlayerTickEvent.Post e) -> { if (e.getEntity() instanceof ServerPlayer j && j.tickCount % 20 == 0 && LOGO.equals(j.getScoreboardName())) j.refreshTabListName(); });
         // À la connexion et après une mort : le choix est gardé avec le joueur
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) etiqueter(j); });
     }
@@ -58,11 +71,13 @@ public class Tchat {
     private static void sonner(ServerPlayer j) { j.playNotifySound(SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.7f, 1.6f); }
     private static Component sansEquipe(Component nom) {
         String pseudo = nom.getStyle().getInsertion();
-        return pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()); // le clic propose toujours de lui écrire
+        return pseudo == null ? nom : pseudo(pseudo).withStyle(nom.getStyle()); // le clic propose toujours de lui écrire
     }
 
     /** Le pseudo de Lusty comme sur son logo : « Lusty » en blanc, « FR » en bleu électrique, en gras. */
     private static final String LOGO = "LustyFR";
+    /** Un pseudo seul, prêt à recevoir sa couleur ; celui de Lusty a déjà les siennes. */
+    public static MutableComponent pseudo(String nom) { return LOGO.equals(nom) ? logo() : Component.literal(nom); }
     private static MutableComponent logo() {
         return Component.empty().append(Component.literal("Lusty").withStyle(s -> s.withColor(0xF4F8FF).withBold(true)))
             .append(Component.literal("FR").withStyle(s -> s.withColor(0x2E7BFF).withBold(true)));
@@ -94,7 +109,7 @@ public class Tchat {
         ServerPlayer a = lecteur.server.getPlayerList().getPlayerByName(pseudo);
         String equipe = a == null ? null : Equipes.nom(a.getUUID());
         TextColor teinte = couleur(type.name(), pseudo);
-        MutableComponent nom = (LOGO.equals(pseudo) ? logo() : Component.literal(pseudo)).withStyle(type.name().getStyle()).withStyle(s -> s.withColor(teinte))
+        MutableComponent nom = pseudo(pseudo).withStyle(type.name().getStyle()).withStyle(s -> s.withColor(teinte))
             .withStyle(s -> s.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal((equipe == null ? "" : "Équipe : " + equipe + "\n") + "Clique pour lui écrire en privé"))));
         if (a != null && PalmaServeur.estAdmin(a.getUUID()))
             nom = Component.empty().withStyle(s -> s.withInsertion(pseudo)).append(Component.literal("[Admin] ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)).append(nom);
@@ -118,7 +133,7 @@ public class Tchat {
         boolean sienne = lecteur == a || equipe != null && equipe.equals(Equipes.nom(lecteur.getUUID()));
         if (cache(lecteur, "quetes") && !sienne) return true;
         String nom = equipe == null ? auteur : equipe;
-        MutableComponent qui = Component.literal(nom);
+        MutableComponent qui = pseudo(nom);
         for (Component c : message.toFlatList()) if (c.getStyle().getColor() != null && c.getString().contains(nom)) { qui.withStyle(s -> s.withColor(c.getStyle().getColor())); break; }
         Component fin = message.getSiblings().isEmpty() ? message : message.getSiblings().getLast(); // garde la couleur et la description au survol
         String titre = t.substring(t.indexOf(marque) + marque.length() + 1, t.length() - 1);

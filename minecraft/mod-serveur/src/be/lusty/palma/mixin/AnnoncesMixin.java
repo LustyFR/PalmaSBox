@@ -29,7 +29,7 @@ public class AnnoncesMixin {
             // Le titre arrive entre crochets : on garde l'intérieur, sa couleur et sa description
             if (auteur != null && t.getArgs().length > 1 && t.getArgs()[1] instanceof Component crochets
                 && crochets.getContents() instanceof TranslatableContents c && c.getArgs().length == 1 && c.getArgs()[0] instanceof Component titre)
-                ligne = Tchat.ligne("★", ChatFormatting.GOLD, Component.literal(auteur).withStyle(qui.getStyle()), titre.copy().withStyle(s -> {
+                ligne = Tchat.ligne("★", ChatFormatting.GOLD, Tchat.pseudo(auteur).withStyle(qui.getStyle()), titre.copy().withStyle(s -> {
                     var style = s.applyTo(crochets.getStyle());
                     return TextColor.fromLegacyFormat(ChatFormatting.DARK_PURPLE).equals(style.getColor()) ? style.withColor(ChatFormatting.LIGHT_PURPLE) : style; // défis : violet lisible sur fond sombre
                 }));
@@ -43,7 +43,7 @@ public class AnnoncesMixin {
         String pseudo = nom.getStyle().getInsertion();
         Component ligne = Component.empty()
             .append(Component.literal(arrivee ? "+ " : "− ").withStyle(arrivee ? ChatFormatting.GREEN : ChatFormatting.RED, ChatFormatting.BOLD))
-            .append(pseudo == null ? nom : Component.literal(pseudo).withStyle(nom.getStyle()));
+            .append(pseudo == null ? nom : Tchat.pseudo(pseudo).withStyle(nom.getStyle()));
         return j -> Tchat.cache(j, "arrivees") ? null : ligne;
     }
 }
