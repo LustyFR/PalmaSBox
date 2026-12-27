@@ -7,5 +7,5 @@ MSYS_NO_PATHCONV=1 docker run --rm --entrypoint bash -v "$(win .):/mod:ro" -v "$
   set -e
   CP=$(find /biblio -name "*.jar" ! -name "*-slim.jar" ! -name "*-extra.jar" ! -name "*-unpacked.jar" ! -name "server-1.21.1.jar" | sort | paste -sd:)
   mkdir /c; javac --release 21 -proc:none -encoding UTF-8 -cp "$(find /biblio -name "neoforge-*-server.jar"):$CP" -d /c $(find /mod/src -name "*.java")
-  jar cf /sortie/palma-serveur-2.0.0.jar -C /c . -C /mod/ressources .'
+  jar cf /sortie/palma-serveur-2.1.0.jar -C /c . -C /mod/ressources .'
 ls -l ../mods-reglages

@@ -12,6 +12,7 @@ import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
 import { Veille } from './veille.js';
 import { Alertes } from './alertes.js';
+import { menage } from './menage.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
 
 const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'palma.gldigital.be', DISCORD_SALON_ANNONCE, DISCORD_SALON_SUCCES, DISCORD_SALON_COMMANDES } = process.env;
@@ -383,12 +384,23 @@ const AIDE = '/etat/aide.json';
 function embedsAide() {
   const f = fete();
   return [
-    new EmbedBuilder().setColor(f?.couleur ?? 0x57f287).setThumbnail(f ? `https://${ADRESSE}/logo-${f.code}.png` : null).setTitle('📖 Commandes pour tout le monde')
-      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/previens-moi` · un message privé quand un ami arrive en jeu\n\n🎮 En jeu, tape `/palma` pour les commandes du modpack.\n🗳️ `/voteredemarrage` · redémarrer le serveur, si tous les joueurs sont d\'accord\n✨ `[item]` dans le chat · montre l\'objet que tu tiens en main\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
+    new EmbedBuilder().setColor(f?.couleur ?? 0x57f287).setThumbnail(f ? `https://${ADRESSE}/logo-${f.code}.png` : null).setTitle('📖 Sur Discord')
+      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/previens-moi` · un message privé quand un ami arrive en jeu\n\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
+    new EmbedBuilder().setColor(0x4cc3d9).setTitle('🎮 En jeu')
+      .addFields(
+        { name: 'Au quotidien', value: '`/afk` · se mettre absent (automatique après 10 min sans rien faire)\n`/voteredemarrage` · redémarrer le serveur, si tous les joueurs sont d\'accord\n`[item]` dans le chat · montre l\'objet que tu tiens en main' },
+        { name: 'Palma', value: '`/palma ile` et `/palma retour` · aller sur l\'île, revenir\n`/palma solde` · tes Palmes\n`/palma payer <joueur> <montant>` · envoyer des Palmes\n`/palma classement` · classement\n`/palma couleur` · couleur de ton pseudo ou de ton équipe\n`/palma langue fr` · textes du modpack en français\n`/palma` · toutes les autres' }),
+    new EmbedBuilder().setColor(0xf3c456).setTitle('💬 Régler son tchat')
+      .addFields(
+        { name: 'Choisir ce que tu reçois : /tchat', value: 'Clique sur une ligne pour l\'afficher ou la masquer : succès des autres, quêtes terminées, arrivées et départs, absences. Ton choix est gardé. Tes propres succès, les quêtes de ton équipe, les joueurs et les messages du serveur restent toujours visibles.' },
+        { name: 'Trier la vue : les onglets (mod Palma Tchat)', value: 'Ouvre le tchat et clique sur un onglet, ou fais `Ctrl + Tab`. \n**Joueurs** : discussions, Discord, arrivées et départs\n**Succès** : succès et quêtes\n**Serveur** : annonces, absences et le reste\nLe chiffre compte les messages pas encore lus. L\'onglet reste actif quand tu fermes le tchat, et rien n\'est perdu.' },
+        { name: 'Lire les messages', value: '★ un joueur a obtenu un succès\n✔ une équipe a terminé une quête\n**+** et **−** quelqu\'un arrive ou part\nPasse la souris sur un titre pour voir la description.' },
+        { name: 'Taille et largeur', value: 'Dans le jeu : Options, puis Paramètres du chat.' }),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
         { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
-        { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · ajouter, retirer, voir la liste\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' }),
+        { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · ajouter, retirer, voir la liste\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' },
+        { name: 'En jeu (opérateurs)', value: '`/admin` · entrer dans le mode admin, ou en sortir : créatif, vol, invisible, toutes les commandes et protections ouvertes. Sans lui, un opérateur est un joueur normal. Chaque passage est noté dans le panel.' }),
   ];
 }
 async function majAide(salon) {
@@ -837,6 +849,12 @@ if (!DISCORD_TOKEN) {
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
     await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message));
+    // Ménage (menage.js) : peu après chaque message du bot dans ces deux salons, et toutes les heures. Jamais dans « discussion » ni « succès ».
+    const aNettoyer = ['commandes', 'annonce'].filter(k => salons[k] && salons[k].id !== salon.id && salons[k].id !== salons.succes?.id);
+    let menageEnCours = Promise.resolve(), minuteur = null;
+    const nettoyer = () => { menageEnCours = menageEnCours.then(async () => { for (const k of aNettoyer) await menage(salons[k], c.user.id, k === 'commandes').catch(e => console.log('Ménage :', e.message)); }); };
+    nettoyer(); setInterval(nettoyer, 3600000);
+    client.on(Events.MessageCreate, m => { if (m.author.id === c.user.id && aNettoyer.some(k => salons[k].id === m.channelId)) { clearTimeout(minuteur); minuteur = setTimeout(nettoyer, 5000); } });
     // Bio du bot. Un texte écrit à la main sur le portail Discord est laissé tel quel.
     const BIO = `🌴 Le bot du serveur Minecraft Palma.\n\n🎮 Serveur : ${ADRESSE}\n🖥️ Panel : https://${ADRESSE}`, bio = (await c.application.fetch()).description ?? '';
     if (bio !== BIO && (!bio || bio.startsWith('Le bot du serveur Minecraft Palma.\n\nServeur : '))) await c.application.edit({ description: BIO }).then(() => console.log('Bio mise à jour'), x => console.log('Bio :', x.message));
@@ -866,7 +884,7 @@ if (!DISCORD_TOKEN) {
     if (m.attachments.size) texte += (texte ? ' ' : '') + '[pièce jointe]';
     if (!texte) return;
     const nom = m.member?.displayName ?? m.author.username;
-    const json = JSON.stringify(['', { text: '[Discord] ', color: 'blue' }, { text: nom, color: 'aqua' }, { text: `: ${texte.slice(0, 240)}`, color: 'white' }]);
+    const json = JSON.stringify(['', { text: '[Discord] ', color: 'blue' }, { text: nom, color: 'aqua' }, { text: ` : ${texte.slice(0, 240)}`, color: 'white' }]);
     try { await rcon(`tellraw @a ${json}`); console.log(`Discord → jeu : ${nom}`); historique.ajouter([{ t: Date.now(), type: 'discord', joueur: nom, texte: texte.slice(0, 240) }]).catch(() => {}); }
     catch (e) { console.log(`Discord → jeu échoué (${nom}) : ${e.message}`); await m.react('⚠️').catch(() => {}); }
   });

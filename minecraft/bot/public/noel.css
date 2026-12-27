@@ -1,4 +1,4 @@
-/* Fêtes : actif seulement quand noel.js le décide (Noël : 1er au 27 décembre ; Nouvel An : 30 décembre au 2 janvier) */
+/* Fêtes : actif seulement quand noel.js le décide (Noël : 1er au 27 décembre ; Nouvel An : 31 décembre et 1er janvier) */
 .neige { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
 .guirlande { position: absolute; left: 0; right: 0; top: 100%; height: 14px; display: flex; justify-content: space-around; overflow: hidden; pointer-events: none; }
 .porte .guirlande { position: fixed; top: 0; border-top: 2px solid #1d5a35; }
