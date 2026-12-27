@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "palma_serveur"
-version = "2.1.2"
+version = "2.1.3"
 displayName = "Palma Serveur"
 description = "Mode admin, droits des opérateurs, tchat, arrivées et départs, limite de monstres. Serveur seulement."
 
