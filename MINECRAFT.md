@@ -125,7 +125,7 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - Lien avec Discord : `/panel` donne l'adresse ; les actions faites depuis le panel (whitelist, expulsion, bannissement, annonce, sauvegarde, redémarrage, message) sont publiées dans le salon. Les commandes de console ne vont que dans l'historique.
 - **Selon les mods du pack** : compétences (Puffish Skills), nutrition (Nutritional), palier Apotheosis, maisons (FTB Essentials), waystones, dernières morts (Graveless : le fichier reste même si la tombe a été vidée). Page **Monde** (admins) : zones FTB Chunks et chunks gardés chargés, waystones, colonies MineColonies. Page Commandes : Palmes, boutique, quête communautaire, remise à zéro des quêtes et des compétences (`/palma admin …`), muet (`/mute`).
 - **Commandes tapées en jeu par un op** : `palma_reglages.js` écrit `[Admin] pseudo /commande` dans le journal, visible dans l'historique (admins). Exclus : messages privés, `/home`, `/back`, `/tpa`, etc.
-- Projet CurseForge : `palma` (https://www.curseforge.com/minecraft/modpacks/palma), encore privé le 2026-12-23. Il faut son numéro (`CURSEFORGE_ID` dans `.env`) : la page et la recherche sont bloquées pour un robot, seule l'API par numéro répond depuis le VPS.
+- Projet CurseForge : `palma`, **n° 1897115**, accepté et public depuis le 2026-12-27 (https://www.curseforge.com/minecraft/modpacks/palma). `CURSEFORGE_ID` et `PACK_FICHIER` (fichier installé) sont dans `.env`. La page est bloquée pour un robot, l'API par numéro répond depuis le VPS.
 - Secret Discord : `ssh -t vps03 ./minecraft/secret-panel.sh` (Lusty le tape). Redirection à déclarer chez Discord : `https://palma.gldigital.be/connexion/retour`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 
@@ -153,7 +153,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Droits des opérateurs | Hors de `/admin`, un op est un joueur normal : aucune commande d'admin, ni créatif, ni spectateur, ni protection contournée (terrains FTB, île du spawn, SecurityCraft). Un op resté en créatif repasse en survie à sa connexion. La console et le panel gardent tous les droits : c'est le secours. Chaque entrée et sortie est dans l'historique du panel, onglet Admins (`[ModeAdmin]` dans le journal, lu par `historique.js`) |
 | Tchat | `/tchat` : chacun masque ou affiche les succès des autres, les quêtes terminées, les arrivées et départs, les absences. Ses propres succès, les joueurs et les messages du serveur restent toujours. Choix gardé avec le joueur, posé en étiquettes `sans_succes`, `sans_quetes`, `sans_arrivees`, `sans_absences` |
 | Textes du tchat | Message : « Joueur : texte », équipe au survol, « [Admin] » gardé (`MessagesMixin`, type de tchat `palma_serveur:tchat`). Le pseudo prend la couleur choisie avec `/palma couleur`. Exception : LustyFR, aux couleurs de son logo partout : tchat, Tab, annonces (`logo()`), et au-dessus de la tête pour qui a Palma Tchat 1.0.1. Privé : « ✉ Joueur > toi : texte » en rose avec un son ; pseudo cité : en doré avec un son. Succès : « ★ Joueur · Titre ». Quête : « ✔ Équipe · Titre » (le pseudo si le joueur est seul), réécrit depuis la phrase de `palma_ile.js` (`Tchat.MARQUES` : à revoir si le pack change cette phrase). Le journal garde les textes d'origine, lus par le bot |
-| Onglets du tchat | Mod des joueurs « Palma Tchat », `minecraft/mod-tchat/` : Tout, Joueurs, Succès, Serveur, messages non lus, `Ctrl+Tab`. Facultatif, jamais sur le serveur ; ajouté au pack par le responsable du modpack. Compilation : `construire.sh <libraries du jeu> <sortie>`. Tri dans `Onglet.java`, d'après les textes ci-dessus |
+| Onglets du tchat | Mod des joueurs « Palma Tchat », `minecraft/mod-tchat/` : Tout, Joueurs, Succès, Serveur, messages non lus, `Ctrl+Tab`. Facultatif, jamais sur le serveur ; ajouté à la main par chaque joueur, hors du modpack. Compilation : `construire.sh <libraries du jeu> <sortie>`. Tri dans `Onglet.java`, d'après les textes ci-dessus |
 | Ménage Discord | `bot/menage.js`, salons « commandes » et « annonces » : une sauvegarde, une version ou un patch note du bot remplace le précédent, les étapes d'une mise à jour s'effacent quand elle est finie, les réponses aux commandes et le reste après 24 h. Jamais touchés : messages des joueurs, épinglés, fichiers, annonces des admins, fiche du serveur |
 | Monstres | 50 par joueur au lieu de 70 (apparitions naturelles). Un monstre qui ramasse un objet reste compté et disparaît comme les autres, avec l'objet : mod `minecraft/mod-serveur/` et `despawnWhenHoldingItems = false` (Utilitarian, remis par `maj-palma.sh`). Avant, chaque disparition laissait l'équipement au sol. Les affaires d'un joueur mort sont dans sa tombe (Graveless), jamais au sol |
 | Absents | `/afk` ou 10 min sans rien faire : pseudo gris et « [AFK] » devant l'équipe dans la liste Tab (`palma_quotidien.js`) |
@@ -237,18 +237,18 @@ ssh vps03 'cd ~/minecraft && sed -i "s/\r$//" bot/index.js && sudo docker compos
 ```
 Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484 », « Commandes enregistrées », « Guide mis à jour ».
 
-**Mettre à jour le pack** : `/maj` sur Discord prend la dernière version **CurseForge** (il lui faut un pack serveur avec « Server » dans le nom du fichier).
-Tant que CurseForge n'a pas validé Palma : `/maj` avec un lien (WeTransfer, GitHub ou `edge.forgecdn.net`, vers le zip **serveur** ou un transfert qui le contient).
-**À faire à la validation** : `CURSEFORGE_ID=<numéro du projet>` dans `~/minecraft/.env` (« Project ID » sur la page CurseForge). Rien d'autre.
+**Mettre à jour le pack** : `/maj` sur Discord ou le bouton du panel. **Seule source : CurseForge** (demande de Lusty, 2026-12-27), dernière version publiée ; il lui faut un pack serveur avec « Server » dans le nom du fichier. Le champ « lien » a été retiré.
+Secours si CurseForge est en panne, à la main seulement : `sudo ./maj-palma.sh <lien https du zip serveur>`.
+**Palma Tchat** n'est pas dans le modpack : chaque joueur l'ajoute lui-même dans son dossier `mods` (projet CurseForge 1908577), et vérifie qu'il y est encore après une mise à jour du pack. Jamais sur le serveur.
 **Pas de patch note automatique** (demande de Lusty, 2026-12-26). `NOTES_MAJ="…"` en publie un écrit à la main ; `ESSAI=1` affiche les notes CurseForge et les mods changés, sans rien publier.
 `minecraft-verif-pack.timer` (toutes les heures, `planning.sh verif-pack`) annonce une nouvelle version, une seule fois. `/maj` ne revient jamais à une version plus ancienne.
-Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, le lien marche toujours).
+Fonctions CurseForge : `curseforge.sh` (API publique du site, sans clé, non documentée : si elle change, il reste le lien à la main).
 `maj-palma.sh` télécharge et contrôle le zip serveur ouvert, prévient les joueurs (compte à rebours de 5 min), sauvegarde, ferme, remplace `mods`, `config` et `kubejs`,
 remet nos réglages, met à jour NeoForge et rouvre. Si le serveur ne démarre pas : retour automatique à la version d'avant (journal dans `~/maj/echec.log`).
 Versions installées : `PACK_VERSION` et `NEOFORGE_VERSION` dans `.env`. Refusé si ce n'est plus Minecraft 1.21.1 : à faire à la main.
 Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sans rien changer :
 ```bash
-ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'   # ou un lien
+ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'
 ```
 Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. 0.12.0 → 0.13.0 le 2026-12-25 : réussie aussi (9 min du lancement à la réouverture). 0.13.0 → 0.14.0 le 2026-12-26 : réussie.
 

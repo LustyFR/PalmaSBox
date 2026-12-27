@@ -399,7 +399,7 @@ function embedsAide() {
         { name: 'Taille et largeur', value: 'Dans le jeu : Options, puis Paramètres du chat.' }),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
-        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge (ou un lien) : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
+        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
         { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · ajouter, retirer, voir la liste\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' },
         { name: 'En jeu (opérateurs)', value: '`/admin` · entrer dans le mode admin, ou en sortir : créatif, vol, invisible, toutes les commandes et protections ouvertes. Sans lui, un opérateur est un joueur normal. Chaque passage est noté dans le panel.' }),
   ];
@@ -459,7 +459,7 @@ function noteAction(i) {
   switch (i.commandName) {
     case 'sauvegarde': return 'Sauvegarde demandée';
     case 'redemarrer': return 'Redémarrage demandé';
-    case 'maj': return `Mise à jour du modpack demandée (${o('lien') ? 'lien' : 'CurseForge'})`;
+    case 'maj': return `Mise à jour du modpack demandée (CurseForge)`;
     case 'commande': return `/${o('texte').replace(/^\//, '')}`;
     case 'annonce': return `Annonce : ${o('texte')}`;
     case 'whitelist': { const s = i.options.getSubcommand(); return s === 'liste' ? null : `Liste blanche : ${o('pseudo')} ${s === 'ajouter' ? 'ajouté' : 'retiré'}`; }
@@ -518,12 +518,10 @@ async function executer(i) {
     }
 
     case 'maj': {
-      const lien = i.options.getString('lien')?.trim() || 'curseforge';
-      if (lien !== 'curseforge' && !/^https:\/\/\S+$/.test(lien)) return i.reply({ content: 'Il faut un lien https vers le zip serveur du pack.', flags: MessageFlags.Ephemeral });
       const id = randomUUID(); // écrit puis renommé : le VPS ne lit jamais un fichier à moitié écrit
-      await fs.writeFile(`/demandes/${id}.tmp`, lien + '\n');
+      await fs.writeFile(`/demandes/${id}.tmp`, 'curseforge\n');
       await fs.rename(`/demandes/${id}.tmp`, `/demandes/${id}.maj`);
-      console.log(`Mise à jour demandée par ${i.user.username} : ${lien}`);
+      console.log(`Mise à jour demandée par ${i.user.username}`);
       return i.reply('🔄 Mise à jour lancée. Les étapes s\'affichent dans le salon du bot.');
     }
 

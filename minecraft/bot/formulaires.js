@@ -27,7 +27,6 @@ export const FORMULAIRES = {
     pseudoLibre('Joueur', `Dans la liste : ${(await s.autorises()).join(', ') || 'personne'}`, false)),
   annonce: async () => fenetre('📢 Annonce en jeu', texte('texte', 'Texte de l\'annonce', { aide: 'Affiché à l\'écran et dans le chat de tous les joueurs.', long: true, exemple: 'ex. Événement au spawn dans 10 minutes !' })),
   commande: async () => fenetre('⌨️ Commande de console', texte('texte', 'Commande', { aide: 'Avec ou sans / au début. La réponse n\'est visible que par toi.', max: 1000, exemple: 'ex. time set day' })),
-  maj: async () => fenetre('🔄 Mettre à jour le modpack', texte('lien', 'Lien du pack serveur', { aide: 'WeTransfer ou GitHub. Laisse vide pour prendre la dernière version CurseForge.', requis: false, max: 480, exemple: 'https://we.tl/…' })),
   kick: async s => { const l = await s.connectes(); return l.length ? fenetre('👢 Expulser un joueur', liste('pseudo', 'Joueur connecté', l), RAISON) : '😴 Personne n\'est connecté.'; },
   ban: async s => { const l = await s.connus(); return fenetre('🔨 Bannir un joueur', ...(l.length ? [liste('pseudo', 'Joueur', l, { requis: false })] : []), pseudoLibre(l.length ? 'Ou un autre pseudo' : 'Joueur', l.length ? 'Seulement s\'il n\'est pas dans la liste.' : null, !l.length), RAISON); },
   deban: async s => { const l = await s.bannis(); return l.length ? fenetre('✅ Débannir un joueur', liste('pseudo', 'Joueur banni', l), ...(l.length > 25 ? [pseudoLibre('Ou un autre pseudo', 'La liste montre 25 joueurs au plus.', false)] : [])) : '👍 Personne n\'est banni.'; },

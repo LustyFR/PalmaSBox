@@ -136,7 +136,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     chunky: b => ['chunky-action', { quoi: String(b.quoi ?? ''), monde: String(b.monde ?? ''), rayon: b.rayon, x: b.x, z: b.z, duree: b.duree, heure: String(b.heure ?? '') }],
     sauvegarde: () => ['sauvegarde', {}, true],
     redemarrer: () => ['redemarrer', {}, true],
-    maj: b => ['maj', { lien: phrase(b.lien, 480) }],
+    maj: () => ['maj', {}],
   };
 
   async function traiter(q, r) {
