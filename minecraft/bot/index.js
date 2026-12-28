@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { Historique } from './historique.js';
 import { demarrerPanel } from './panel.js';
+import { nettoyerObjets } from './objets.js';
 import { Monde } from './joueurs.js';
 import { fete, phraseSuivante } from './statuts.js';
 import { habiller } from './fetes.js';
@@ -743,6 +744,11 @@ async function agir(commandName, options, admin) {
   if (commandName === 'admins-action') {
     const t = await admins.agir(options.quoi, options.id, admin.nom);
     await historique.noter(admin.nom, 'Panel', t); direSurDiscord(`🔑 ${t}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456, 'commandes');
+    return t;
+  }
+  if (commandName === 'objets-action') {
+    const t = await nettoyerObjets(rcon);
+    await historique.noter(admin.nom, 'Panel', 'Nettoyage des objets au sol lancé');
     return t;
   }
   if (commandName === 'chunky-action') {

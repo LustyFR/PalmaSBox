@@ -16,6 +16,7 @@ export function lireLigne(brut) {
     const a = texte.match(/\[Admin\] ([A-Za-z0-9_]{3,16}) (.+)$/); if (a) return e({ type: 'admin', par: a[1], via: 'Jeu', texte: a[2].slice(0, 300) });
     const li = texte.match(/\[Lier\] ([A-Za-z0-9_]{3,16}) (\d{6})$/); if (li) return e({ type: 'lien', joueur: li[1], texte: `!lier ${li[2]}` });
     const vo = texte.match(/\[Vote\] ((?:[A-Za-z0-9_]{3,16} ?)+)$/); if (vo) return e({ type: 'vote', texte: vo[1].trim() });
+    const ob = texte.match(/\[Objets\] (\d+)$/); if (ob) return e({ type: 'admin', par: 'Nettoyage', via: 'Jeu', texte: `Objets au sol supprimés : ${ob[1]}` });
     const ab = texte.match(/\[Absent\] ([A-Za-z0-9_]{3,16}) (oui|non)$/); if (ab) return e({ type: 'absent', joueur: ab[1], texte: ab[2] });
     const q = texte.match(/\[Quete\] (\{.*\})\s*$/); if (!q) return null;
     try { const x = JSON.parse(q[1]); return e({ type: 'quete', q: x.q, eq: x.e, joueurs: x.j }); } catch { return null; }
