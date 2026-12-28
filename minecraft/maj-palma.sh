@@ -105,12 +105,16 @@ BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
-discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 5 minutes." $ORANGE ANNONCE
-if ! r list | grep -q "There are 0 of"; then
-  dire "Mise à jour du modpack ($VERSION) dans 5 minutes. Le serveur va fermer."; sleep 60
-  for m in 4 3 2; do dire "Mise à jour dans $m minutes."; sleep 60; done
-  dire "Mise à jour dans 1 minute ! Mettez-vous à l'abri."; sleep 30; dire "Mise à jour dans 30 secondes !"; sleep 20
-  for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
+vide() { r list | grep -q "There are 0 of"; }
+patienter() { local fin=$(($(date +%s) + $1)); while [ "$(date +%s)" -lt $fin ]; do vide && return; sleep 2; done; }   # $1 secondes au plus, moins si plus personne n'est connecté
+if vide; then quand="maintenant"; else quand="dans 5 minutes"; fi
+discord "🔄 $BILAN"$'\n'"**Le serveur va se mettre à jour $quand** : sauvegarde, puis installation." $ORANGE ANNONCE   # « 🔄 Pack » au début : reconnu par bot/menage.js
+if ! vide; then
+  dire "Le serveur va se mettre à jour ($VERSION) dans 5 minutes."; patienter 60
+  for m in 4 3 2; do vide || { dire "Mise à jour dans $m minutes."; patienter 60; }; done
+  vide || { dire "Mise à jour dans 1 minute !"; patienter 30; }
+  vide || { dire "Mise à jour dans 30 secondes !"; patienter 20; }
+  vide || for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
 fi
 DEBUT=$(date +%s)
 docker exec mc-sauvegardes backup now >/dev/null 2>&1

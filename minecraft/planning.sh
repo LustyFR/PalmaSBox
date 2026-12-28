@@ -3,21 +3,36 @@
 #   redemarrage    05:00  prévient les joueurs (sauf si personne n'est connecté) puis redémarre.
 #   verif-pack     toutes les 10 min  nouvelle version de Palma sur CurseForge : la publie dans « changelog » (anglais et français) et lance la mise à jour du serveur.
 #                  MAJ_AUTO=non dans .env : changelog seulement, un admin lance /maj.
+#   refaire-notes VERSION [MESSAGE]  refait un message déjà publié dans « changelog ».
 r() { docker exec mc rcon-cli "$1" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
 dire() { r "tellraw @a $(printf '{"text":"[Serveur] %s","color":"gold"}' "$1")" >/dev/null; }
 
+notes_langue() { # texte en $1 (fr ou en), tiré des notes CurseForge séparées $2 (notes.py). Traduit de l'autre langue seulement si elle manque.
+  local autre=en t; [ "$1" = en ] && autre=fr
+  t=$(jq -r ".$1" <<<"$2"); [ -n "$t" ] && { echo "$t"; return; }
+  t=$(jq -r ".$autre" <<<"$2"); [ -n "$t" ] || return 0
+  python3 traduire.py $autre "$1" <<<"$t" || { [ "$1" = fr ] && echo "*(traduction indisponible)*" || echo "*(translation unavailable)*"; }
+}
+couper() { # au plus 2700 caractères (limite de Discord), toujours à la fin d'une ligne. $1 = texte, $2 = « suite »
+  local t="$1"; [ ${#t} -le 2700 ] && { echo "$t"; return; }
+  t="${t:0:2600}"; printf '%s\n\n%s\n' "${t%$'\n'*}" "$2"
+}
+changelog_corps() { # message Discord de la version $3 (fichier $2, projet $1) : français, puis anglais
+  local url="https://www.curseforge.com/minecraft/modpacks/palma/files/$2" brut n fr en pf="" pe=""
+  brut=$(cf_notes "$1" "$2"); n=$(python3 notes.py <<<"$brut") || return 1
+  fr=$(couper "$(notes_langue fr "$n")" "[La suite sur CurseForge]($url)"); en=$(couper "$(notes_langue en "$n")" "[Read more on CurseForge]($url)")
+  cf_deja "$2" "$3" || { pf="Mets ton jeu à jour quand « annonces » dit que le serveur est à jour."; pe="Update your game once the announcements channel says the server is up to date."; }
+  jq -nc --arg n "$3" --arg u "$url" --arg fr "${fr:-Nouvelle version disponible sur CurseForge.}" --arg en "${en:-New version available on CurseForge.}" --arg pf "$pf" --arg pe "$pe" '
+    def carte($t; $d; $p): {title:($t + " Palma " + $n),url:$u,color:5814783,description:$d} + (if $p != "" then {footer:{text:$p}} else {} end);
+    {allowed_mentions:{parse:[]},embeds:[carte("🇫🇷"; $fr; $pf), carte("🇬🇧"; $en; $pe)]}'
+}
 changelog() { # publie dans le salon « changelog » les versions CurseForge pas encore publiées, de la plus ancienne à la plus récente. $1 = projet, $2 = versions
-  local dernier i nom en fr pied
+  local dernier i nom corps
   dernier=$(cat .changelog-publie 2>/dev/null); [[ $dernier =~ ^[0-9]+$ ]] || return 0
   for i in $(jq -r --argjson d "$dernier" '[.[].id | select(. > $d)] | sort[]' <<<"$2"); do
-    nom=$(jq -r --argjson i "$i" '.[] | select(.id == $i) | .version' <<<"$2"); en=$(cf_notes "$1" "$i"); fr=""
-    if [ -f "changelog-fr/$nom.md" ]; then fr=$(cat "changelog-fr/$nom.md")                # traduction écrite à la main : prioritaire
-    elif [ -n "$en" ] && ! grep -qiE '🇫🇷|fran[cç]ais' <<<"$en"; then fr=$(python3 traduire.py <<<"$en") || fr="*(traduction indisponible)*"; fi
-    pied=""; cf_deja "$i" "$nom" || pied="Server not updated yet: wait before updating your game. · Serveur pas encore à jour : attends avant de mettre ton jeu à jour."
-    jq -nc --arg p "$pied" --arg n "$nom" --arg en "${en:0:2700}" --arg fr "${fr:0:2700}" --arg u "https://www.curseforge.com/minecraft/modpacks/palma/files/$i" '{allowed_mentions:{parse:[]},embeds:([
-      {title:("🇬🇧 Palma " + $n),url:$u,color:5814783,description:(if $en == "" then "New version available on CurseForge." else $en end)},
-      (if $fr != "" then {title:("🇫🇷 Palma " + $n),color:5814783,description:$fr} else empty end)] | if $p != "" then .[-1].footer = {text:$p} else . end)}' \
-      | discord_appel POST "channels/$(salon_id CHANGELOG)/messages" >/dev/null || return 0   # Discord en panne : on repasse dans 10 min
+    nom=$(jq -r --argjson i "$i" '.[] | select(.id == $i) | .version' <<<"$2")
+    corps=$(changelog_corps "$1" "$i" "$nom") || return 0
+    discord_appel POST "channels/$(salon_id CHANGELOG)/messages" <<<"$corps" >/dev/null || return 0   # Discord en panne : on repasse dans 10 min
     echo "$i" > .changelog-publie; echo "Changelog $nom publié."
   done
 }
@@ -67,5 +82,11 @@ case "$1" in
     docker top mc-sauvegardes 2>/dev/null | grep -q '[t]ar ' && exit 0   # sauvegarde en cours : pareil
     echo "$id $((n + 1))" > .maj-auto; f=bot-demandes/$(cat /proc/sys/kernel/random/uuid)
     echo curseforge > "$f.tmp" && mv "$f.tmp" "$f.maj" && echo "Mise à jour $installee → $nom lancée (essai $((n + 1)))." ;;
-  *) echo "usage : $0 redemarrage|verif-pack"; exit 1 ;;
+  refaire-notes) # $2 = version, $3 = numéro du message Discord (sans lui : affiche seulement)
+    cd "${BASE:-/home/debian/minecraft}" || exit 1; . ./curseforge.sh; . ./discord.sh
+    cf=$(env_lire CURSEFORGE_ID); v=$(cf_versions "$cf") || { echo "CurseForge ne répond pas."; exit 1; }
+    id=$(jq -r --arg n "${2:-}" '[.[] | select(.version == $n)][0].id // empty' <<<"$v"); [ -n "$id" ] || { echo "Version introuvable."; exit 1; }
+    corps=$(changelog_corps "$cf" "$id" "$2") || exit 1
+    if [ -z "${3:-}" ]; then jq . <<<"$corps"; else discord_appel PATCH "channels/$(salon_id CHANGELOG)/messages/$3" <<<"$corps" >/dev/null && echo "Message refait."; fi ;;
+  *) echo "usage : $0 redemarrage|verif-pack|refaire-notes"; exit 1 ;;
 esac
