@@ -134,6 +134,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     'admin-nommer': b => ['admins-action', { quoi: 'nommer', id: String(b.id ?? '') }],
     'admin-retirer': b => ['admins-action', { quoi: 'retirer', id: String(b.id ?? '') }],
     chunky: b => ['chunky-action', { quoi: String(b.quoi ?? ''), monde: String(b.monde ?? ''), rayon: b.rayon, x: b.x, z: b.z, duree: b.duree, heure: String(b.heure ?? '') }],
+    'nettoyer-objets': () => ['objets-action', {}],
     sauvegarde: () => ['sauvegarde', {}, true],
     redemarrer: () => ['redemarrer', {}, true],
     maj: () => ['maj', {}],

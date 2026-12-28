@@ -18,6 +18,7 @@
 
   // ---------- 1. objets au sol ----------
   var purge = 0 // tick du nettoyage annoncé, 0 = aucun
+  var demande = false // lancé depuis le panel : le résultat va dans son historique
   function objets(s) {
     var l = []
     s.getAllLevels().forEach(m => { m.getEntities(OBJET, e => true).forEach(e => { l.push(e) }) })
@@ -40,8 +41,23 @@
       var k = 0
       // Âge en ticks : ce qui a été jeté depuis l'annonce reste. Les objets que le jeu garde pour toujours ont un âge négatif.
       objets(s).forEach(e => { if (e.getAge() >= 1200) { e.discard(); k++ } })
-      console.info('Palma, quotidien : ' + k + ' objets au sol supprimés')
+      console.info(demande ? '[Objets] ' + k : 'Palma, quotidien : ' + k + ' objets au sol supprimés') // [Objets] : lu par le bot (historique.js)
+      demande = false
     }
+  }
+  // /nettoyerobjets : bouton du panel. Même annonce et même délai que le nettoyage automatique, sans attendre le seuil.
+  // La réponse est lue par le bot (objets.js) : « lance N », « deja S », « vide » ou « panne ».
+  function nettoyerObjets(ctx) {
+    var s = ctx.source.server, t = s.tickCount, r
+    if (pannes['objets au sol']) r = 'panne'
+    else if (purge !== 0) r = 'deja ' + Math.max(1, Math.ceil((purge - t) / 20))
+    else {
+      var n = objets(s).length
+      if (n === 0) r = 'vide'
+      else { purge = t - t % 20 + 1200; demande = true; prevenir(s, 60); r = 'lance ' + n }
+    }
+    ctx.source.sendSystemMessage(Text.of('[Objets] ' + r))
+    return 1
   }
 
   // ---------- 2. absents ----------
@@ -164,6 +180,7 @@
   }
   ServerEvents.commandRegistry(event => {
     var C = event.commands
+    event.register(C.literal('nettoyerobjets').requires(s => s.hasPermission(2)).executes(ctx => nettoyerObjets(ctx)))
     event.register(C.literal('afk').executes(ctx => afk(ctx)))
     event.register(C.literal('voteredemarrage').executes(ctx => voter(ctx, 'oui'))
       .then(C.literal('oui').executes(ctx => voter(ctx, 'oui')))
