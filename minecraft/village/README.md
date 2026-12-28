@@ -1,63 +1,28 @@
 # Village de Lusty
 
-Plan du village et de la ligne de train (demande de Lusty, 2026-12-28). Relief et dimensions lus sur le serveur ce jour-là.
-Idée : la colonie MineColonies construit tout en style **Caledonia** ; ce que le style n'a pas est fait en schémas Create (`.nbt`).
+Village en style **Caledonia**, posé dans le relief naturel, sans agrandir la berge (validé par Lusty le 2026-12-28).
+Les bâtiments sont faits par la colonie MineColonies ; le relief, les chemins, la gare, les rails, le port et le phare sont des schémas pour le Schémacanon de Create.
 
-![Plan](plan.png)
+**Mode d'emploi, coordonnées et matériaux : [`schemas/GUIDE.md`](schemas/GUIDE.md)**
 
-## Bâtiments
+![Emplacements](schemas/carte-batiments.png)
 
-Emprise au sol = coin nord-ouest → coin sud-est (X, Z), la même du niveau 1 au niveau 5. Aligner l'aperçu de l'outil de construction sur ces coins.
-« Sol » = hauteur du terrain à préparer.
+- Rien n'est encore posé en jeu. Les rails, courbes et signaux des schémas n'ont pas été essayés en jeu.
+- MineColonies demande l'**âge III**. Il faut environ 31 chunks à claim en plus de ceux de RustyBurger (X 304-463, Z 208-319), sans compter la voie au nord.
+- Avant-poste des pillards : ils apparaissent toujours dans X 328-375, Z 296-343 même sans la tour (éclairage ou mégatorche).
+- Reste à dessiner : portails de tunnel, belvédère de la cascade, boutiques.
 
-| N° | Bâtiment | Emprise | Taille | Sol | Terrain |
-|---|---|---|---|---|---|
-| **Étape 1** | | | | | |
-| 1 | Hôtel de ville | 382, 253 → 400, 271 | 19 × 19 | 66 | prêt |
-| 2 | Constructeur | 364, 245 → 376, 257 | 13 × 13 | 66 | prêt |
-| 3 | Taverne | 364, 258 → 376, 270 | 13 × 13 | 66 | prêt |
-| 4 | Bûcheron | 382, 208 → 394, 220 | 13 × 13 | 63 | rive à combler |
-| **Étape 2** | | | | | |
-| 5 | Mine | 362, 208 → 380, 226 | 19 × 19 | 64 | pente à aplanir |
-| 6 | Maison 1 | 364, 277 → 382, 289 | 19 × 13 | 66 | prêt |
-| 7 | Restaurant | 386, 277 → 404, 295 | 19 × 19 | 64 | à aplanir |
-| 8 | Ferme | 437, 235 → 449, 247 | 13 × 13 | 63 | sur la glace, à combler |
-| 9 | Champ | 424, 209 → 462, 234 | 39 × 26 | 63 | à aplanir |
-| **Étape 3** | | | | | |
-| 10 | Entrepôt | 417, 242 → 435, 260 | 19 × 19 | 63 | étang à combler |
-| 11 | Livreur | 417, 266 → 429, 278 | 13 × 13 | 63 | prêt |
-| 12 | Maison 2 | 366, 227 → 384, 239 | 19 × 13 | 63 | à aplanir (couvre le bout du ruisseau) |
-| 13 | Maison 3 | 386, 227 → 404, 239 | 19 × 13 | 63 | presque prêt |
-| 14 | Tour de garde | 450, 266 → 462, 284 | 13 × 19 | 63 | sur la glace, à combler |
-| **Étape 4** | | | | | |
-| 15 | Forgeron | 431, 266 → 449, 278 | 19 × 13 | 63 | presque prêt |
-| 16 | Scierie | 417, 279 → 429, 297 | 13 × 19 | 63 | rive à combler |
-| 17 | Tailleur de pierre | 431, 279 → 443, 297 | 13 × 19 | 63 | rive à combler |
-| 18 | Pêcheur | 380, 297 → 392, 309 | 13 × 13 | 63 | presque prêt |
-| 19 | École | 437, 248 → 449, 260 | 13 × 13 | 63 | sur la glace, à combler |
-| 20 | Hôpital | 445, 286 → 463, 304 | 19 × 19 | 63 | sur la glace, à combler |
+## Voies de la gare
 
-Rues (5 de large) : ouest X 377-381, est X 401-405 (Z 245-276) ; ascenseur Z 272-276 (X 358-400) ; Gare Z 240-244 (X 366-410) ; Métiers X 411-415 (Z 240-297) ; Artisans Z 261-265 (X 416-462, la méga torche 424, 262 y reste).
-Tout est dans les chunks de l'équipe RustyBurger (X 304-463, Z 208-319). MineColonies demande l'**âge III**.
-
-## Schémas à faire
-
-| | Quoi | Emprise | État |
-|---|---|---|---|
-| A | Gare, terminus à deux voies (X 411 et 415), sortie au nord | 405, 209 → 422, 239 | à dessiner |
-| B | Fontaine du parvis | 387, 245 → 394, 251 | à dessiner |
-| C | Port et quais | 394, 299 → 412, 318 | à dessiner |
-| D | Phare | 424, 304 → 434, 314 | à dessiner |
-
-Aussi notés : ponts du ruisseau, belvédère de la cascade, entrée de la grotte, portails de tunnel, boutiques.
+![Voies](schemas/plan-des-voies.png)
 
 ## Ligne de train (Create)
 
-Village (413, 208) → Cité Agora (waystone 1319, -3645) → Japan City (waystone 2849, -2966). Environ **5 570 blocs**, donc à peu près autant de rails.
+Village (403 et 407, 115) → Cité Agora (waystone 1319, -3645) → Japan City (waystone 2849, -2966). Environ **5 570 blocs**, donc à peu près autant de rails.
 New Japan est à l'opposé (-6060, 168) : autre ligne, plus tard.
 Vitesse maximale du serveur 28 blocs/s : environ 2 min 30 jusqu'à Agora, puis 1 min. Un tronçon posé d'un coup fait 32 blocs au plus.
 
-Sortie du village tout droit au nord jusqu'à 413, 110 (glace et vallée), puis presque en ligne droite. Relevé un point tous les 16 blocs : positions à affiner sur place.
+Sortie du village tout droit au nord jusqu'à 405, 110 (glace et vallée), puis presque en ligne droite. Relevé un point tous les 16 blocs : positions à affiner sur place.
 
 | Tronçon | Ouvrage | De → à | Longueur | Relief au-dessus |
 |---|---|---|---|---|
