@@ -107,7 +107,8 @@ BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
-vide() { r list | grep -q "There are 0 of"; }
+FERME=""; [ "$(docker inspect -f '{{.State.Running}}' mc 2>/dev/null)" = false ] && FERME=1   # fermé exprès en attendant cette mise à jour
+vide() { [ -n "$FERME" ] || r list | grep -q "There are 0 of"; }
 patienter() { local fin=$(($(date +%s) + $1)); while [ "$(date +%s)" -lt $fin ]; do vide && return; sleep 2; done; }   # $1 secondes au plus, moins si plus personne n'est connecté
 if vide; then quand="maintenant"; else quand="dans 5 minutes"; fi
 discord "🔄 $BILAN"$'\n'"**Le serveur va se mettre à jour $quand** : sauvegarde, puis installation." $ORANGE ANNONCE   # « 🔄 Pack » au début : reconnu par bot/menage.js
@@ -119,7 +120,11 @@ if ! vide; then
   vide || for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
 fi
 DEBUT=$(date +%s)
-docker exec mc-sauvegardes backup now >/dev/null 2>&1
+if [ -n "$FERME" ]; then   # jeu éteint : mc-sauvegardes ne peut pas travailler (RCON), on copie nous-mêmes, avec les mêmes exclusions
+  F=sauvegardes/world-$(date +%Y%m%d-%H%M%S).tar.gz
+  tar cf - -C data --exclude='*.jar' --exclude=cache --exclude=logs --exclude='*.tmp' --exclude=simplebackups . | gzip -1 > "$F"
+  [ "${PIPESTATUS[*]}" = "0 0" ] || { rm -f "$F"; abandon "la sauvegarde a échoué."; }
+else docker exec mc-sauvegardes backup now >/dev/null 2>&1; fi
 SAUV=$(find sauvegardes -name 'world-*.tar.gz' -newermt "@$DEBUT" -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
 { [ -n "$SAUV" ] && gzip -t "$SAUV" && tar tzf "$SAUV" | grep -q 'world/level.dat$'; } || { dire "Mise à jour annulée."; abandon "la sauvegarde a échoué."; }
 discord "💾 Sauvegarde faite : \`$(basename "$SAUV")\` ($(du -h "$SAUV" | cut -f1)). Fermeture du serveur."
@@ -146,6 +151,7 @@ env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecri
 # ---------- 4. Relancer ----------
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then
+  docker start mc-sauvegardes >/dev/null 2>&1   # arrêté avec le jeu quand le serveur est fermé exprès
   mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
   discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT ANNONCE
   # Pas de patch note automatique (demande de Lusty, 2026-12-26) : seulement celui écrit à la main, s'il y en a un.
@@ -157,6 +163,7 @@ docker logs --tail 400 mc > "$T/echec.log" 2>&1
 docker compose stop -t 60 mc >/dev/null 2>&1
 rm -rf data/mods data/config data/kubejs data/world pack-config.neuf
 mv "$AVANT/mods" "$AVANT/config" "$AVANT/kubejs" "$AVANT/world" data/; cp -a "$AVANT/env" .env; rm -rf "$NEUF"
+[ -z "$FERME" ] || { docker compose stop mc >/dev/null 2>&1; discord "🔴 **Mise à jour ratée, le serveur reste fermé.** Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE ANNONCE; exit 1; }
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then discord "↩️ **Mise à jour ratée, serveur rouvert en $VERSION_AVANT**. Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE ANNONCE
 else discord "🔴 **Mise à jour ratée et serveur toujours fermé.** Sauvegarde : \`$(basename "$SAUV")\`. Une intervention sur le VPS est nécessaire." $ROUGE ANNONCE; fi

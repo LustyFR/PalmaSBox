@@ -51,6 +51,7 @@ icone() { # icône de la liste des serveurs : fêtes (mêmes dates que bot/statu
 
 case "$1" in
   redemarrage)
+    [ "$(docker inspect -f '{{.State.Running}}' mc 2>/dev/null)" = false ] && { echo "Serveur fermé exprès : pas de redémarrage."; exit 0; }
     exec 9>/run/maj-palma.lock; flock -n 9 || { echo "Mise à jour du pack en cours : pas de redémarrage."; exit 0; }
     if r "list" | grep -q "There are 0 of"; then dire "Redémarrage."; else
     dire "Redémarrage quotidien dans 5 minutes."; sleep 240
