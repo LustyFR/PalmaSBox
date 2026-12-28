@@ -37,7 +37,7 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
 }
 
 # ---------- 1. Télécharger et contrôler (le serveur tourne toujours) ----------
-FICHIER=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
+FICHIER=""; SERVEUR=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
 URL="$LIEN"; NOM=""
 if [ "$LIEN" = curseforge ]; then
   CF=$(env_lire CURSEFORGE_ID)
@@ -45,11 +45,12 @@ if [ "$LIEN" = curseforge ]; then
   VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard."
   FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
   VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")
-  if cf_deja "$FICHIER" "$VERSION"; then
+  SERVEUR=$(cf_serveur "$CF" "$FICHIER")
+  if cf_a_jour "$VERSION" "$SERVEUR"; then
     [ -z "$ESSAI" ] && [ "$VERSION" = "$(env_lire PACK_VERSION)" ] && env_ecrire PACK_FICHIER "$FICHIER"
     discord "👍 Le serveur est déjà à jour (**$(env_lire PACK_VERSION)**, dernière version CurseForge : $VERSION). Rien n'a été modifié."; exit 0
   fi
-  SERVEUR=$(cf_serveur "$CF" "$FICHIER"); [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom)."
+  [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom)."
   URL="$CF_API/$CF/files/$SERVEUR/download"
   # notes de toutes les versions depuis celle installée (5 max) ; seulement la dernière si on ne connaît pas l'installée
   for v in $(jq -r --argjson i "$(env_lire PACK_FICHIER | grep -E '^[0-9]+$' || echo $((FICHIER - 1)))" '[.[] | select(.id > $i)][:5][] | .id' <<<"$VERSIONS"); do
@@ -102,6 +103,7 @@ MODS=$(ligne "➕ Ajoutés" "$(comm -23 <(echo "$A") <(echo "$B"))"; ligne "🔁
 [ ${#NOTES} -gt 2600 ] && NOTES="${NOTES:0:2600}…"$'\n'"[Suite sur CurseForge](https://www.curseforge.com/projects/${CF:-})"$'\n\n'
 PATCH="📜 **Patch note : Palma $VERSION**"$'\n\n'"${NOTES}${MODS:+**Mods**$'\n'$MODS}"
 BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $NB mods ($(grep -c . <<<"$AJOUTS") fichiers ajoutés, $(grep -c . <<<"$RETRAITS") retirés)"
+[ "$VERSION" != "$VERSION_AVANT" ] || BILAN="Pack **$VERSION corrigé** · ${BILAN#* · }"
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
@@ -139,7 +141,7 @@ ALERTES=$(reglages)
 for f in mods-reglages/*.jar; do [ -f "data/mods/$(basename "$f")" ] || ALERTES+=$'\n'"⚠️ Notre mod \`$(basename "$f")\` n'est pas sur le serveur (tchat, mode admin)."; done
 chown -R 1000:1000 data/mods data/kubejs data/config
 timeout 120 python3 traductions/generer.py || echo "Attention : titres français des succès pas mis à jour."
-env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"
+env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"; env_ecrire PACK_SERVEUR "$SERVEUR"
 
 # ---------- 4. Relancer ----------
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1

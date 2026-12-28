@@ -67,12 +67,13 @@ case "$1" in
     v=$(cf_versions "$cf") || exit 0
     changelog "$cf" "$v"
     id=$(jq -r '.[0].id // empty' <<<"$v"); nom=$(jq -r '.[0].version' <<<"$v"); installee=$(env_lire PACK_VERSION)
-    [ -z "$id" ] || cf_deja "$id" "$nom" && exit 0
-    [ -n "$(cf_serveur "$cf" "$id")" ] || exit 0   # pack serveur pas encore validé : on repasse dans 10 min
+    [ -n "$id" ] || exit 0
+    srv=$(cf_serveur "$cf" "$id"); [ -n "$srv" ] || exit 0   # pack serveur pas encore validé : on repasse dans 10 min
+    cf_a_jour "$nom" "$srv" && exit 0
     auto=$(env_lire MAJ_AUTO)
     [ "$auto" = non ] && exit 0
-    # Mise à jour par le même chemin que /maj. 3 essais au plus par version (1 par heure), aucun de plus si le serveur n'a pas démarré avec elle.
-    vu=""; n=0; [ -f .maj-auto ] && read -r vu n < .maj-auto; [ "${vu:-}" = "$id" ] || n=0
+    # Mise à jour par le même chemin que /maj. 3 essais au plus par pack serveur (1 par heure), aucun de plus si le serveur n'a pas démarré avec elle.
+    vu=""; n=0; [ -f .maj-auto ] && read -r vu n < .maj-auto; [ "${vu:-}" = "$srv" ] || n=0
     [ "$n" -ge 3 ] && exit 0
     if [ "$n" -gt 0 ]; then
       [ "${ECHEC:-/home/debian/maj/echec.log}" -nt .maj-auto ] && exit 0
@@ -80,7 +81,7 @@ case "$1" in
     fi
     flock -n "${VERROU:-/run/maj-palma.lock}" true || exit 0             # redémarrage ou mise à jour en cours : prochain passage
     docker top mc-sauvegardes 2>/dev/null | grep -q '[t]ar ' && exit 0   # sauvegarde en cours : pareil
-    echo "$id $((n + 1))" > .maj-auto; f=bot-demandes/$(cat /proc/sys/kernel/random/uuid)
+    echo "$srv $((n + 1))" > .maj-auto; f=bot-demandes/$(cat /proc/sys/kernel/random/uuid)
     echo curseforge > "$f.tmp" && mv "$f.tmp" "$f.maj" && echo "Mise à jour $installee → $nom lancée (essai $((n + 1)))." ;;
   refaire-notes) # $2 = version, $3 = numéro du message Discord (sans lui : affiche seulement)
     cd "${BASE:-/home/debian/minecraft}" || exit 1; . ./curseforge.sh; . ./discord.sh
