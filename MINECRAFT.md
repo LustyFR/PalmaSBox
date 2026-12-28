@@ -2,7 +2,7 @@
 
 > Projet **perso** (pas GL Digital, pas de règle d'hébergement GL Digital).
 > Sources du serveur : dossier [`minecraft/`](minecraft/) (copie de `~/minecraft/` sur le VPS).
-> Mis à jour : 27 décembre 2026 (Palma 0.14.0).
+> Mis à jour : 28 décembre 2026 (Palma 0.15.0).
 
 **Aucun secret dans ce fichier ni dans `minecraft/`.** Les secrets vivent uniquement dans
 `~/minecraft/.env` sur le VPS (chmod 600) : mot de passe RCON, URL du webhook, jeton du bot.
@@ -50,8 +50,11 @@ L'ancien Discord (« LustyFR'Discord ») garde le lien épinglé vers l'ancien m
 
 ## 2. Ce qui tourne
 
-Pack maison **Palma 0.14.0** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 324 mods (plus notre « Palma Serveur »).
+Pack maison **Palma 0.15.0** (« Nine ages, one island ») : Minecraft **1.21.1**, NeoForge **21.1.268**, **Java 21**, 324 mods (plus notre « Palma Serveur »).
 Zips client et serveur de la 0.11.3 (la première installée) dans `~/nouveau-pack/zip/`.
+
+**Nouveau dans la 0.15.0** (2026-12-28) : 75 mods mis à jour, Colorwheel et Palma Tchat ajoutés (côté joueur seulement), niveaux de graines étendus aux autres mods et aux machines,
+expérience des quêtes divisée par deux, 200 chunks protégés et 100 chargés. Retirés par leurs auteurs : 5 tenues de Doggy Talents, 2 blocs de Chisel. Tous les joueurs doivent être en 0.15.0.
 
 **Nouveau dans la 0.14.0** (2026-12-26) : mods SecurityCraft et Weaver's Cosmetics, monde de la mine (`/warp mine`), compétence Récolte, module de sac « repas équilibrés », tous les aliments classés pour la nutrition.
 Les scripts `kubejs` ont aussi changé côté joueur : ajouter les deux mods à la main ne suffit pas, il faut la 0.14.0 complète.
@@ -145,7 +148,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Annonces de progrès | visibles en jeu |
 | Messages admin | `logAdminCommands` et `commandBlockOutput` false, `BROADCAST_RCON_TO_OPS=false` |
 | Homes | **2 max** par joueur (`home.max` dans `config/ftbessentials.snbt` ; pas de FTB Ranks dans ce pack) |
-| Chunks d'équipe | `party_limit_mode: "sum"` : 500 protégés et 25 chargés **par membre**, additionnés (`config/ftbchunks-world.snbt`) |
+| Chunks d'équipe | `party_limit_mode: "sum"` : 200 protégés et 100 chargés **par membre**, additionnés (`config/ftbchunks-world.snbt`). Valeurs du pack depuis la 0.15.0 (avant : 500 et 25) ; `maj-palma.sh` ne remet que le mode `sum`, pas ces nombres |
 | Chunks hors ligne | `force_load_mode: "always"` : ils restent actifs quand tout le monde est déconnecté, sans limite de jours. En 1.21.1 le serveur ne se met pas en pause à vide |
 | Liste des joueurs (Tab) | `minecraft/kubejs-reglages/palma_reglages.js`, copié dans `data/kubejs/server_scripts/` (remis par `maj-palma.sh`). Joueurs groupés par équipe FTB, une couleur par équipe (`/palma couleur equipe` reste prioritaire, sauf « orange », la couleur par défaut du pack), adresse et lien Discord en bas. Équipes de scores `pr_*` = copies des `palma_*` du pack. **Pas de tableau à droite de l'écran ni de vie au-dessus des mobs** : refusés par Lusty (2026-12-23) |
 | Arrivées et départs en jeu | « + Pseudo » en vert, « − Pseudo » en rouge, comme sur Discord (2026-12-24). Petit mod serveur maison `minecraft/mod-serveur/` (KubeJS ne peut pas changer ce message), rien à installer chez les joueurs. Le journal garde « joined the game », lu par le bot. Compilé dans `mods-reglages/` par `construire.sh` (Docker), copié dans `data/mods/` (remis par `maj-palma.sh`). Pris en compte au redémarrage |
@@ -153,7 +156,7 @@ Repris de l'ancien serveur le 2026-12-23, à la demande de Lusty (« comme avant
 | Droits des opérateurs | Hors de `/admin`, un op est un joueur normal : aucune commande d'admin, ni créatif, ni spectateur, ni protection contournée (terrains FTB, île du spawn, SecurityCraft). Un op resté en créatif repasse en survie à sa connexion. La console et le panel gardent tous les droits : c'est le secours. Chaque entrée et sortie est dans l'historique du panel, onglet Admins (`[ModeAdmin]` dans le journal, lu par `historique.js`) |
 | Tchat | `/tchat` : chacun masque ou affiche les succès des autres, les quêtes terminées, les arrivées et départs, les absences. Ses propres succès, les joueurs et les messages du serveur restent toujours. Choix gardé avec le joueur, posé en étiquettes `sans_succes`, `sans_quetes`, `sans_arrivees`, `sans_absences` |
 | Textes du tchat | Message : « Joueur : texte », équipe au survol, « [Admin] » gardé (`MessagesMixin`, type de tchat `palma_serveur:tchat`). Le pseudo prend la couleur choisie avec `/palma couleur`. Exception : LustyFR, aux couleurs de son logo partout : tchat, Tab, annonces (`logo()`), et au-dessus de la tête pour qui a Palma Tchat 1.0.1. Privé : « ✉ Joueur > toi : texte » en rose avec un son ; pseudo cité : en doré avec un son. Succès : « ★ Joueur · Titre ». Quête : « ✔ Équipe · Titre » (le pseudo si le joueur est seul), réécrit depuis la phrase de `palma_ile.js` (`Tchat.MARQUES` : à revoir si le pack change cette phrase). Le journal garde les textes d'origine, lus par le bot |
-| Onglets du tchat | Mod des joueurs « Palma Tchat », `minecraft/mod-tchat/` : Tout, Joueurs, Succès, Serveur, messages non lus, `Ctrl+Tab`. Facultatif, jamais sur le serveur ; ajouté à la main par chaque joueur, hors du modpack. Compilation : `construire.sh <libraries du jeu> <sortie>`. Tri dans `Onglet.java`, d'après les textes ci-dessus |
+| Onglets du tchat | Mod des joueurs « Palma Tchat », `minecraft/mod-tchat/` : Tout, Joueurs, Succès, Serveur, messages non lus, `Ctrl+Tab`. Jamais sur le serveur ; inclus dans le modpack depuis la 0.15.0. Compilation : `construire.sh <libraries du jeu> <sortie>`. Tri dans `Onglet.java`, d'après les textes ci-dessus |
 | Ménage Discord | `bot/menage.js`, salons « commandes » et « annonces » : une sauvegarde, une version ou un patch note du bot remplace le précédent, les étapes d'une mise à jour s'effacent quand elle est finie, les réponses aux commandes et le reste après 24 h. Jamais touchés : messages des joueurs, épinglés, fichiers, annonces des admins, fiche du serveur |
 | Monstres | 50 par joueur au lieu de 70 (apparitions naturelles). Un monstre qui ramasse un objet reste compté et disparaît comme les autres, avec l'objet : mod `minecraft/mod-serveur/` et `despawnWhenHoldingItems = false` (Utilitarian, remis par `maj-palma.sh`). Avant, chaque disparition laissait l'équipement au sol. Les affaires d'un joueur mort sont dans sa tombe (Graveless), jamais au sol |
 | Absents | `/afk` ou 10 min sans rien faire : pseudo gris et « [AFK] » devant l'équipe dans la liste Tab (`palma_quotidien.js`) |
@@ -242,7 +245,7 @@ Attendu : « Suivi des joueurs actif », « Connecté en tant que Palma'Bot#7484
 
 **Mettre à jour le pack** : **automatique** dès que CurseForge a validé une version et son pack serveur (demande de Lusty, 2026-12-28). À la main : `/maj` sur Discord ou le bouton du panel. **Seule source : CurseForge** (demande de Lusty, 2026-12-27), dernière version publiée ; il lui faut un pack serveur avec « Server » dans le nom du fichier. Le champ « lien » a été retiré.
 Secours si CurseForge est en panne, à la main seulement : `sudo ./maj-palma.sh <lien https du zip serveur>`.
-**Palma Tchat** n'est pas dans le modpack : chaque joueur l'ajoute lui-même dans son dossier `mods` (projet CurseForge 1908577), et vérifie qu'il y est encore après une mise à jour du pack. Jamais sur le serveur.
+**Palma Tchat** (projet CurseForge 1908577) est dans le modpack depuis la 0.15.0 : plus rien à ajouter à la main. Jamais sur le serveur.
 **Pas de patch note automatique** (demande de Lusty, 2026-12-26). `NOTES_MAJ="…"` en publie un écrit à la main ; `ESSAI=1` affiche les notes CurseForge et les mods changés, sans rien publier.
 `minecraft-verif-pack.timer` (toutes les 10 min, `planning.sh verif-pack`) publie chaque nouvelle version, en français puis en anglais, dans le salon « changelog » (`1585137481807044679`, dernière publiée : `.changelog-publie`), puis lance la mise à jour par le même chemin que `/maj` (3 essais au plus, un par heure ; aucun de plus si le serveur n'a pas démarré avec elle). `MAJ_AUTO=non` dans `.env` : changelog seulement. Le texte est **celui de CurseForge, jamais réécrit** (demande de Lusty, 2026-12-28) : `notes.py` sépare les deux langues (titre « (EN) » ou « (FR) ») et l'aère ; `traduire.py` (MyMemory, gratuit, sans compte) ne sert que si une langue manque. Refaire un message publié : `./planning.sh refaire-notes <version> [numéro du message]` (sans numéro : affiche seulement). Un pack serveur renvoyé sous le **même numéro de version** (corrigé) est aussi installé tout seul : son numéro CurseForge est comparé à `PACK_SERVEUR` dans `.env` (demande de Lusty, 2026-12-28 ; le zip serveur 0.15.0 contenait les mods de la 0.14.0). Jamais de retour à une version plus ancienne.
 **Fermer le serveur en attendant une mise à jour** : `docker compose stop mc sauvegardes` (les sauvegardes aussi, sinon elles échouent et les anciennes s'effacent). Le redémarrage de 5 h ne le rouvre pas ; la mise à jour automatique fait sa propre sauvegarde, installe et rouvre. Si elle rate, il reste fermé. Rouvrir à la main : `docker compose up -d --no-deps mc sauvegardes`.
@@ -254,7 +257,7 @@ Les joueurs doivent mettre à jour leur modpack eux-mêmes. Contrôler un zip sa
 ```bash
 ssh vps03 'cd ~/minecraft && sudo ESSAI=1 ./maj-palma.sh curseforge'
 ```
-Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. 0.12.0 → 0.13.0 le 2026-12-25 : réussie aussi (9 min du lancement à la réouverture). 0.13.0 → 0.14.0 le 2026-12-26 : réussie.
+Testé le 2026-12-23 dans un faux serveur (réussite, retour en arrière, refus) et en contrôle avec le vrai zip 0.11.3 . Première vraie mise à jour le même jour (0.11.3 → 0.12.0, par lien WeTransfer) : réussie. 0.12.0 → 0.13.0 le 2026-12-25 : réussie aussi (9 min du lancement à la réouverture). 0.13.0 → 0.14.0 le 2026-12-26 : réussie. 0.14.0 → 0.15.0 le 2026-12-28 : réussie, avec le pack serveur corrigé (fichier CurseForge 10678325).
 
 **Santé générale**
 ```bash
