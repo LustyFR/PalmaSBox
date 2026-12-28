@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Notes de version publiques, anglais -> français (MyMemory, gratuit, sans compte). Entrée/sortie standard, code 1 si une ligne échoue."""
+"""Notes de version publiques, « traduire.py en fr » ou « traduire.py fr en » (MyMemory, gratuit, sans compte). Entrée/sortie standard, code 1 si une ligne échoue."""
 import html, json, re, sys, time, urllib.parse, urllib.request
+
+PAIRE = '|'.join(sys.argv[1:3]) or 'en|fr'
 
 def traduire(t):
     for essai in range(3):
         try:
-            u = 'https://api.mymemory.translated.net/get?' + urllib.parse.urlencode({'q': t, 'langpair': 'en|fr'})
+            u = 'https://api.mymemory.translated.net/get?' + urllib.parse.urlencode({'q': t, 'langpair': PAIRE})
             with urllib.request.urlopen(u, timeout=15) as r: d = json.load(r)
             if str(d.get('responseStatus')) == '200' and 'MYMEMORY WARNING' not in d['responseData']['translatedText']:
                 return html.unescape(d['responseData']['translatedText']).strip()

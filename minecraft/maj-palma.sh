@@ -37,7 +37,7 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
 }
 
 # ---------- 1. Télécharger et contrôler (le serveur tourne toujours) ----------
-FICHIER=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
+FICHIER=""; SERVEUR=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
 URL="$LIEN"; NOM=""
 if [ "$LIEN" = curseforge ]; then
   CF=$(env_lire CURSEFORGE_ID)
@@ -45,11 +45,12 @@ if [ "$LIEN" = curseforge ]; then
   VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard."
   FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
   VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")
-  if cf_deja "$FICHIER" "$VERSION"; then
+  SERVEUR=$(cf_serveur "$CF" "$FICHIER")
+  if cf_a_jour "$VERSION" "$SERVEUR"; then
     [ -z "$ESSAI" ] && [ "$VERSION" = "$(env_lire PACK_VERSION)" ] && env_ecrire PACK_FICHIER "$FICHIER"
     discord "👍 Le serveur est déjà à jour (**$(env_lire PACK_VERSION)**, dernière version CurseForge : $VERSION). Rien n'a été modifié."; exit 0
   fi
-  SERVEUR=$(cf_serveur "$CF" "$FICHIER"); [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom)."
+  [ -n "$SERVEUR" ] || abandon "la version $VERSION n'a pas de pack serveur sur CurseForge. Ajoutez-y le zip serveur (« Server » dans son nom)."
   URL="$CF_API/$CF/files/$SERVEUR/download"
   # notes de toutes les versions depuis celle installée (5 max) ; seulement la dernière si on ne connaît pas l'installée
   for v in $(jq -r --argjson i "$(env_lire PACK_FICHIER | grep -E '^[0-9]+$' || echo $((FICHIER - 1)))" '[.[] | select(.id > $i)][:5][] | .id' <<<"$VERSIONS"); do
@@ -102,18 +103,28 @@ MODS=$(ligne "➕ Ajoutés" "$(comm -23 <(echo "$A") <(echo "$B"))"; ligne "🔁
 [ ${#NOTES} -gt 2600 ] && NOTES="${NOTES:0:2600}…"$'\n'"[Suite sur CurseForge](https://www.curseforge.com/projects/${CF:-})"$'\n\n'
 PATCH="📜 **Patch note : Palma $VERSION**"$'\n\n'"${NOTES}${MODS:+**Mods**$'\n'$MODS}"
 BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $NB mods ($(grep -c . <<<"$AJOUTS") fichiers ajoutés, $(grep -c . <<<"$RETRAITS") retirés)"
+[ "$VERSION" != "$VERSION_AVANT" ] || BILAN="Pack **$VERSION corrigé** · ${BILAN#* · }"
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
-discord "🔄 $BILAN"$'\n'"Sauvegarde puis fermeture du serveur dans 5 minutes." $ORANGE ANNONCE
-if ! r list | grep -q "There are 0 of"; then
-  dire "Mise à jour du modpack ($VERSION) dans 5 minutes. Le serveur va fermer."; sleep 60
-  for m in 4 3 2; do dire "Mise à jour dans $m minutes."; sleep 60; done
-  dire "Mise à jour dans 1 minute ! Mettez-vous à l'abri."; sleep 30; dire "Mise à jour dans 30 secondes !"; sleep 20
-  for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
+FERME=""; [ "$(docker inspect -f '{{.State.Running}}' mc 2>/dev/null)" = false ] && FERME=1   # fermé exprès en attendant cette mise à jour
+vide() { [ -n "$FERME" ] || r list | grep -q "There are 0 of"; }
+patienter() { local fin=$(($(date +%s) + $1)); while [ "$(date +%s)" -lt $fin ]; do vide && return; sleep 2; done; }   # $1 secondes au plus, moins si plus personne n'est connecté
+if vide; then quand="maintenant"; else quand="dans 5 minutes"; fi
+discord "🔄 $BILAN"$'\n'"**Le serveur va se mettre à jour $quand** : sauvegarde, puis installation." $ORANGE ANNONCE   # « 🔄 Pack » au début : reconnu par bot/menage.js
+if ! vide; then
+  dire "Le serveur va se mettre à jour ($VERSION) dans 5 minutes."; patienter 60
+  for m in 4 3 2; do vide || { dire "Mise à jour dans $m minutes."; patienter 60; }; done
+  vide || { dire "Mise à jour dans 1 minute !"; patienter 30; }
+  vide || { dire "Mise à jour dans 30 secondes !"; patienter 20; }
+  vide || for s in 10 9 8 7 6 5 4 3 2 1; do dire "Mise à jour dans $s seconde$([ $s -gt 1 ] && echo s)."; sleep 1; done
 fi
 DEBUT=$(date +%s)
-docker exec mc-sauvegardes backup now >/dev/null 2>&1
+if [ -n "$FERME" ]; then   # jeu éteint : mc-sauvegardes ne peut pas travailler (RCON), on copie nous-mêmes, avec les mêmes exclusions
+  F=sauvegardes/world-$(date +%Y%m%d-%H%M%S).tar.gz
+  tar cf - -C data --exclude='*.jar' --exclude=cache --exclude=logs --exclude='*.tmp' --exclude=simplebackups . | gzip -1 > "$F"
+  [ "${PIPESTATUS[*]}" = "0 0" ] || { rm -f "$F"; abandon "la sauvegarde a échoué."; }
+else docker exec mc-sauvegardes backup now >/dev/null 2>&1; fi
 SAUV=$(find sauvegardes -name 'world-*.tar.gz' -newermt "@$DEBUT" -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
 { [ -n "$SAUV" ] && gzip -t "$SAUV" && tar tzf "$SAUV" | grep -q 'world/level.dat$'; } || { dire "Mise à jour annulée."; abandon "la sauvegarde a échoué."; }
 discord "💾 Sauvegarde faite : \`$(basename "$SAUV")\` ($(du -h "$SAUV" | cut -f1)). Fermeture du serveur."
@@ -135,11 +146,12 @@ ALERTES=$(reglages)
 for f in mods-reglages/*.jar; do [ -f "data/mods/$(basename "$f")" ] || ALERTES+=$'\n'"⚠️ Notre mod \`$(basename "$f")\` n'est pas sur le serveur (tchat, mode admin)."; done
 chown -R 1000:1000 data/mods data/kubejs data/config
 timeout 120 python3 traductions/generer.py || echo "Attention : titres français des succès pas mis à jour."
-env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"
+env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecrire PACK_FICHIER "$FICHIER"; env_ecrire PACK_SERVEUR "$SERVEUR"
 
 # ---------- 4. Relancer ----------
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then
+  docker start mc-sauvegardes >/dev/null 2>&1   # arrêté avec le jeu quand le serveur est fermé exprès
   mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
   discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT ANNONCE
   # Pas de patch note automatique (demande de Lusty, 2026-12-26) : seulement celui écrit à la main, s'il y en a un.
@@ -151,6 +163,7 @@ docker logs --tail 400 mc > "$T/echec.log" 2>&1
 docker compose stop -t 60 mc >/dev/null 2>&1
 rm -rf data/mods data/config data/kubejs data/world pack-config.neuf
 mv "$AVANT/mods" "$AVANT/config" "$AVANT/kubejs" "$AVANT/world" data/; cp -a "$AVANT/env" .env; rm -rf "$NEUF"
+[ -z "$FERME" ] || { docker compose stop mc >/dev/null 2>&1; discord "🔴 **Mise à jour ratée, le serveur reste fermé.** Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE ANNONCE; exit 1; }
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then discord "↩️ **Mise à jour ratée, serveur rouvert en $VERSION_AVANT**. Rien n'est perdu. Journal : \`~/maj/echec.log\` sur le VPS." $ROUGE ANNONCE
 else discord "🔴 **Mise à jour ratée et serveur toujours fermé.** Sauvegarde : \`$(basename "$SAUV")\`. Une intervention sur le VPS est nécessaire." $ROUGE ANNONCE; fi
