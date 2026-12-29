@@ -4,9 +4,9 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "palma_serveur"
-version = "2.1.5"
+version = "2.1.7"
 displayName = "Palma Serveur"
-description = "Mode admin, droits des opérateurs, tchat, arrivées et départs, limite de monstres. Serveur seulement."
+description = "Mode admin, droits des opérateurs, tchat, arrivées et départs, limite de monstres, durée du jour. Serveur seulement."
 
 [[mixins]]
 config = "palma_serveur.mixins.json"
