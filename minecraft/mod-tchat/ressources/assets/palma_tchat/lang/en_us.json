@@ -1,6 +1,9 @@
 {
   "palma_tchat.tout": "All",
   "palma_tchat.joueurs": "Players",
+  "palma_tchat.equipe": "Team",
+  "palma_tchat.ecrire_equipe": "Message your team…",
+  "palma_tchat.sans_equipe": "Message not sent: you are not in a team yet. Create or join one with FTB Teams.",
   "palma_tchat.succes": "Advancements",
   "palma_tchat.serveur": "Server"
 }
