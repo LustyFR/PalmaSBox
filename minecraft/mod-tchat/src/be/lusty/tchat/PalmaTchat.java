@@ -1,5 +1,7 @@
 package be.lusty.tchat;
 
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -35,8 +37,9 @@ public class PalmaTchat {
         });
         NeoForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Pre e) -> {
             if (!(e.getScreen() instanceof ChatScreen) || e.getKeyCode() != GLFW.GLFW_KEY_TAB || (e.getModifiers() & GLFW.GLFW_MOD_CONTROL) == 0) return;
-            int n = Onglet.values().length, pas = (e.getModifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? n - 1 : 1;
-            choisir(Onglet.values()[(vue.ordinal() + pas) % n]);
+            List<Onglet> liste = onglets();
+            int n = liste.size(), pas = (e.getModifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? n - 1 : 1;
+            choisir(liste.get((Math.max(liste.indexOf(vue), 0) + pas) % n));
             e.setCanceled(true);
         });
         // Au-dessus de la tête, le serveur ne peut poser que 16 couleurs : le nom de Lusty reprend ici celles de son logo (Tchat.logo du mod serveur)
@@ -47,6 +50,12 @@ public class PalmaTchat {
         });
         // Autre serveur ou autre monde : on repart de « Tout »
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { vue = Onglet.TOUT; for (Onglet o : Onglet.values()) o.nonLus = 0; });
+    }
+
+    /** « Équipe » seulement si FTB Teams est là. */
+    private static List<Onglet> onglets() {
+        boolean equipe = Equipe.disponible();
+        return Arrays.stream(Onglet.values()).filter(o -> o != Onglet.EQUIPE || equipe).toList();
     }
 
     public static void choisir(Onglet o) {
@@ -63,12 +72,14 @@ public class PalmaTchat {
 
     private static boolean deMoi(Component m) {
         var moi = Minecraft.getInstance().player;
+        if (moi != null && Onglet.equipe(m)) return moi.getScoreboardName().equals(m.getSiblings().get(0).getString());
         return moi != null && m.getContents() instanceof TranslatableContents t && (t.getKey().equals("chat.type.text") || t.getKey().equals(Onglet.MESSAGE))
             && t.getArgs().length > 0 && t.getArgs()[0] instanceof Component nom && moi.getScoreboardName().equals(nom.getStyle().getInsertion());
     }
 
     /** On écrit depuis un onglet qui ne montrerait pas le résultat : retour à « Tout ». */
     public static void envoye(String texte) {
+        if (vue == Onglet.EQUIPE && (!texte.startsWith("/") || texte.startsWith("/ftbteams msg "))) return;
         boolean commande = texte.startsWith("/"), prive = texte.matches("(?i)/(msg|tell|w|r|me|teammsg|tm)\\b.*");
         if (vue == Onglet.TOUT || (commande && !prive ? vue == Onglet.SERVEUR : vue == Onglet.JOUEURS)) return;
         choisir(Onglet.TOUT);
@@ -83,7 +94,7 @@ public class PalmaTchat {
     private static Onglet sous(Screen s, double x, double y) {
         int haut = s.height - 15 - HAUTEUR, gauche = 2;
         if (y < haut || y >= haut + HAUTEUR) return null;
-        for (Onglet o : Onglet.values()) {
+        for (Onglet o : onglets()) {
             int l = largeur(Minecraft.getInstance().font, o);
             if (x >= gauche && x < gauche + l) return o;
             gauche += l + ECART;
@@ -98,7 +109,7 @@ public class PalmaTchat {
         int haut = s.height - 15 - HAUTEUR, x = 2;
         g.pose().pushPose();
         g.pose().translate(0, 0, 60); // au-dessus de la barre d'objets
-        for (Onglet o : Onglet.values()) {
+        for (Onglet o : onglets()) {
             int l = largeur(f, o);
             boolean actif = o == vue;
             g.fill(x, haut, x + l, haut + HAUTEUR, actif ? 0xE0202020 : o == survol ? 0xC0303030 : 0xA0000000);
@@ -109,6 +120,8 @@ public class PalmaTchat {
             x += l + ECART;
         }
         g.pose().popPose();
+        // Rappel de qui va lire, juste après le curseur
+        if (vue == Onglet.EQUIPE && ((Saisie) s).palma$texte().isEmpty()) g.drawString(f, Component.translatable("palma_tchat.ecrire_equipe"), 12, s.height - 12, 0x808080, false);
     }
 
     /** Ce qui est écrit dans la zone de saisie (ChatScreenMixin). */
