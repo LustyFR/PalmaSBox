@@ -4,9 +4,9 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "palma_tchat"
-version = "1.1.0"
+version = "1.2.0"
 displayName = "Palma Tchat"
-description = "Des onglets au-dessus du tchat : Tout, Joueurs, Équipe (FTB Teams), Succès, Serveur. Côté joueur seulement."
+description = "Des onglets au-dessus du tchat : Tout, Joueurs, Équipe (FTB Teams), Succès, Serveur, et un par discussion privée. Côté joueur seulement."
 
 [[dependencies.palma_tchat]]
 modId = "ftbteams"
