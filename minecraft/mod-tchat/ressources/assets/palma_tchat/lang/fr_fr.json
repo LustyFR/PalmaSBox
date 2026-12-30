@@ -3,6 +3,10 @@
   "palma_tchat.joueurs": "Joueurs",
   "palma_tchat.equipe": "Équipe",
   "palma_tchat.ecrire_equipe": "Écrire à l'équipe…",
+  "palma_tchat.ecrire_joueur": "Écrire à %s en privé…",
+  "palma_tchat.choisir": "Écrire en privé à :",
+  "palma_tchat.personne": "Aucun autre joueur connecté",
+  "palma_tchat.hors_ligne": "Message non envoyé : %s n'est pas connecté.",
   "palma_tchat.sans_equipe": "Message non envoyé : tu n'as pas encore d'équipe. Crée-la ou rejoins-en une avec FTB Teams.",
   "palma_tchat.succes": "Succès",
   "palma_tchat.serveur": "Serveur"

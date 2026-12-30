@@ -1,7 +1,5 @@
 package be.lusty.tchat.mixin;
 
-import be.lusty.tchat.Equipe;
-import be.lusty.tchat.Onglet;
 import be.lusty.tchat.PalmaTchat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,10 +28,10 @@ public abstract class ChatScreenMixin implements PalmaTchat.Saisie {
         String texte = normalizeChatMessage(brut);
         if (texte.isEmpty()) return;
         PalmaTchat.envoye(texte);
-        if (PalmaTchat.vue != Onglet.EQUIPE || texte.startsWith("/")) return;
-        // Onglet Équipe : le message part à l'équipe, pas dans le tchat public
+        if (texte.startsWith("/") || !PalmaTchat.reserve()) return;
+        // Onglet Équipe ou discussion privée : le message part à l'équipe ou au joueur, pas dans le tchat public
         i.cancel();
         if (garder) Minecraft.getInstance().gui.getChat().addRecentChat(texte);
-        Equipe.envoyer(texte);
+        PalmaTchat.envoyerReserve(texte);
     }
 }
