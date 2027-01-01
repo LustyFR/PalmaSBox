@@ -2,6 +2,6 @@
   "required": false,
   "package": "be.lusty.palma.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["AnnoncesMixin", "InvisibleMixin", "CarteMixin", "MonstresMixin", "EquipesMixin", "SuccesMixin", "StatistiquesMixin", "CompetencesMixin", "QuetesMixin", "DroitsMixin", "SecuriteMixin", "QuetesFiniesMixin", "MessagesMixin", "VitesseMixin", "CommandesMixin"],
+  "mixins": ["AnnoncesMixin", "InvisibleMixin", "CarteMixin", "MonstresMixin", "EquipesMixin", "SuccesMixin", "StatistiquesMixin", "CompetencesMixin", "QuetesMixin", "DroitsMixin", "SecuriteMixin", "QuetesFiniesMixin", "MessagesMixin", "VitesseMixin", "CommandesMixin", "BoussolesMixin", "ControleurMixin"],
   "injectors": { "defaultRequire": 0 }
 }

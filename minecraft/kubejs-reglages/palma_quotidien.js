@@ -5,7 +5,10 @@
   var OBJET = Java.loadClass(MC + 'world.entity.EntityType').ITEM
   var MAIN = Java.loadClass(MC + 'world.InteractionHand').MAIN_HAND
   var SEUIL_OBJETS = 500       // objets au sol, tous mondes réunis, avant un nettoyage
+  var CYCLE = 120              // secondes entre deux nettoyages réguliers, même sous le seuil (demande de Lusty, 2026-12-28)
   var ABSENT = 10 * 60         // secondes sans rien faire avant d'être absent
+  var IMMOBILE = 5             // secondes de calme après /afk avant d'être protégé : /afk ne sauve pas en plein combat
+  var REPIT = 3                // secondes de protection au retour, le temps de reprendre la main
   var DUREE_VOTE = 60, REPOS_VOTE = 15 * 60 // secondes
 
   function cmd(s, c) { s.runCommandSilent(c) }
@@ -18,6 +21,8 @@
 
   // ---------- 1. objets au sol ----------
   var purge = 0 // tick du nettoyage annoncé, 0 = aucun
+  var cycle = false // nettoyage régulier : annoncé seulement les 10 dernières secondes, et s'il y a quelque chose à supprimer
+  var prochain = 0 // tick du prochain nettoyage régulier
   var demande = false // lancé depuis le panel : le résultat va dans son historique
   function objets(s) {
     var l = []
@@ -27,7 +32,13 @@
   // Au-dessus de la barre d'objets, jamais dans le chat (demande de Lusty, 2026-12-27)
   function prevenir(s, reste) { cmd(s, 'title @a actionbar ' + JSON.stringify({ text: 'Objets au sol supprimés dans ' + reste + ' s', color: 'yellow' })) }
   function surveillerObjets(s, t) {
+    if (prochain === 0) prochain = t + CYCLE * 20
     if (purge === 0) {
+      if (t >= prochain - 200) {
+        if (objets(s).some(e => e.getAge() >= 1000)) { purge = t + 200; cycle = true; prevenir(s, 10) } // auront 60 s au moment du nettoyage
+        else prochain = t + CYCLE * 20
+        return
+      }
       if (t % 600 !== 0) return
       var n = objets(s).length
       if (n < SEUIL_OBJETS) return
@@ -38,11 +49,12 @@
       if (reste > 55 || reste <= 10) prevenir(s, reste)
     } else {
       purge = 0
+      prochain = t + CYCLE * 20
       var k = 0
       // Âge en ticks : ce qui a été jeté depuis l'annonce reste. Les objets que le jeu garde pour toujours ont un âge négatif.
       objets(s).forEach(e => { if (e.getAge() >= 1200) { e.discard(); k++ } })
-      console.info(demande ? '[Objets] ' + k : 'Palma, quotidien : ' + k + ' objets au sol supprimés') // [Objets] : lu par le bot (historique.js)
-      demande = false
+      if (!cycle) console.info(demande ? '[Objets] ' + k : 'Palma, quotidien : ' + k + ' objets au sol supprimés') // [Objets] : lu par le bot (historique.js)
+      demande = false; cycle = false
     }
   }
   // /nettoyerobjets : bouton du panel. Même annonce et même délai que le nettoyage automatique, sans attendre le seuil.
@@ -75,6 +87,39 @@
     if (gris && !marque) t.setPlayerPrefix(Text.of('').append(Text.of('[AFK] ').gray()).append(prefixe))
     else if (!gris && marque) t.setPlayerPrefix(prefixe.getSiblings().size() > 1 ? prefixe.getSiblings().get(1) : Text.of(''))
   }
+  // Un absent ne peut pas mourir (demande de Lusty, 2026-12-28) : aucun dégât, les monstres l'ignorent, faim et souffle figés. Il reste à sa place, sans passer en spectateur.
+  // « Invulnerable » est enregistré avec le joueur : « palma_abri » permet de l'enlever à la connexion si le serveur s'est arrêté net.
+  function proteger(p, v) {
+    v.garde = true; v.repit = 0; v.vie = Math.max(1, p.getHealth()); v.faim = p.getFoodData().getFoodLevel()
+    p.persistentData.putBoolean('palma_abri', true)
+    p.setInvulnerable(true)
+  }
+  function exposer(p, v) {
+    v.garde = false; v.repit = 0
+    p.setInvulnerable(false)
+    p.persistentData.remove('palma_abri')
+    p.clearFire()
+  }
+  function abriter(s, p, v) {
+    if (v.repit > 0) { if (--v.repit === 0) exposer(p, v) } // refaire /afk pendant le répit ne le prolonge pas
+    else if (v.garde && !v.absent) v.repit = REPIT
+    else if (!v.garde && v.absent && v.calme >= IMMOBILE) {
+      proteger(p, v)
+      dire(s, p.username, [{ text: 'Tu es protégé : rien ne peut te blesser. Bouge pour revenir.', color: 'gray', italic: true }])
+    }
+    if (!v.garde) return
+    if (p.getFoodData().getFoodLevel() < v.faim) p.getFoodData().setFoodLevel(v.faim)
+    p.setAirSupply(p.getMaxAirSupply())
+  }
+  function gardeDe(p) { var v = suivis[String(p.getUuid())]; return v && v.garde ? v : null }
+  // Ce que « Invulnerable » laisse passer : le vide, /kill et certains mods. Pas de try ici : cancel() s'arrête par une exception.
+  EntityEvents.beforeHurt('minecraft:player', event => { if (gardeDe(event.entity)) event.cancel() })
+  EntityEvents.death('minecraft:player', event => {
+    var v = gardeDe(event.entity)
+    if (!v) return
+    event.entity.setHealth(v.vie)
+    event.cancel()
+  })
   function noter(p, oui) { console.info('[Absent] ' + p.username + (oui ? ' oui' : ' non')) } // lu par le bot (historique.js), qui l'annonce sur Discord
   function revenir(s, p, v) {
     noter(p, false)
@@ -89,7 +134,7 @@
     var s = p.server, v = suivis[String(p.getUuid())]
     if (!v) return 0 // connecté depuis moins d'une seconde
     if (v.absent) { revenir(s, p, v); teindre(s, p, false); return 1 }
-    v.absent = true; v.annonce = true; v.delai = 3
+    v.absent = true; v.annonce = true; v.delai = 3; v.calme = 0
     noter(p, true)
     teindre(s, p, true)
     dire(s, PRESENTS, [{ text: p.username + ' est AFK.', color: 'gray', italic: true }])
@@ -102,13 +147,18 @@
       var marche = p.onGround() && !p.isPassenger() && !p.isInWater()
       var trace = [p.getYaw().toFixed(1), p.getPitch().toFixed(1), String(p.getLastActionTime())].join()
       var x = p.getX(), z = p.getZ()
-      if (!v) v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false, delai: 0, annonce: false }
-      var bouge = trace !== v.trace || (marche && Math.abs(x - v.x) + Math.abs(z - v.z) > 0.15)
+      if (!v) {
+        v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false, delai: 0, annonce: false, garde: false, repit: 0 }
+        if (p.persistentData.contains('palma_abri')) exposer(p, v)
+      }
+      // Protégé, il faut vraiment marcher pour revenir : un animal qui pousse le joueur ne doit pas lui enlever sa protection.
+      var bouge = trace !== v.trace || (marche && Math.abs(x - v.x) + Math.abs(z - v.z) > (v.garde ? 1 : 0.15))
       v.trace = trace; v.x = x; v.z = z
       if (v.delai > 0) { v.delai--; bouge = false } // juste après /afk : taper la commande compte comme une activité
       v.calme = bouge ? 0 : v.calme + 1
-      if (!v.absent && v.calme >= ABSENT) { v.absent = true; noter(p, true); dire(s, p.username, [{ text: 'Tu es noté absent. Bouge pour revenir.', color: 'gray', italic: true }]) }
+      if (!v.absent && v.calme >= ABSENT) { v.absent = true; noter(p, true) }
       else if (v.absent && bouge) revenir(s, p, v)
+      abriter(s, p, v)
       teindre(s, p, v.absent)
     })
     sommeil(s, l)
@@ -187,7 +237,7 @@
       .then(C.literal('non').executes(ctx => voter(ctx, 'non'))))
   })
 
-  PlayerEvents.loggedOut(event => { delete suivis[String(event.player.getUuid())] })
+  PlayerEvents.loggedOut(event => { var v = gardeDe(event.player); if (v) exposer(event.player, v); delete suivis[String(event.player.getUuid())] })
   ServerEvents.tick(event => {
     var s = event.server, t = s.tickCount
     if (t % 20 !== 0) return
