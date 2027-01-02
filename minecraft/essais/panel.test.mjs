@@ -1,7 +1,7 @@
 // node --test minecraft/essais/panel.test.mjs   (sans serveur Minecraft, sans Discord)
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
-import { Chunky } from '../bot/chunky.js'; import { Historique } from '../bot/historique.js'; import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
+import { Systeme, regrouper } from '../bot/systeme.js'; import { Chunky } from '../bot/chunky.js'; import { Historique } from '../bot/historique.js'; import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
 const dossier = () => fs.mkdtemp(path.join(os.tmpdir(), 'palma-'));
 const RAPPORT = `---- Minecraft Crash Report ----
 // Oops
@@ -84,4 +84,17 @@ test('changement de monde : la pré-génération et les quêtes suivent leur mon
   const h = new Historique({ etat, logs: etat }), q = (t, src) => ({ t, type: 'quete', q: 'a', eq: 'e', src });
   await h.ajouter([q(1000, 'log')]); assert.equal(h.dejaLa(q(9e9, 'import')), true);
   await h.ajouter([{ t: 2000, type: 'serveur', texte: 'Nouveau monde', monde: true }]); assert.equal(h.dejaLa(q(9e9, 'import')), false); assert.equal(h.dejaLa(q(1000, 'import')), true);
+});
+test('performances : processeur, regroupement, gels sans ceux du démarrage ni double compte', async () => {
+  const d = await dossier(), stat = `${d}/stat`, y = new Systeme({ stat, data: d });
+  await fs.writeFile(stat, 'cpu  100 0 0 900 0 0 0 0 0 0\ncpu0 1 2\ncpu1 1 2\n'); assert.equal((await y.mesurer()).cpu, null);
+  await fs.writeFile(stat, 'cpu  150 0 0 1050 0 0 0 0 0 0\ncpu0 1 2\ncpu1 1 2\n'); const m = await y.mesurer(); assert.equal(m.cpu, 25); assert.ok(m.disque > 0); assert.equal((await y.maintenant()).coeurs, 2);
+  const P = regrouper(Array.from({ length: 1000 }, (_, i) => ({ t: i * 3e5, tps: i === 5 ? 9 : 20, ms: 10, gels: 1, n: 2 }))); assert.ok(P.length <= 300); assert.equal(P.reduce((a, x) => a + x.gels, 0), 1000); assert.equal(Math.min(...P.map(x => x.tps)), 9); assert.equal(regrouper([]).length, 0);
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], p2 = n => String(n).padStart(2, '0'), ligne = (t, x) => { const a = new Date(t); return `[${p2(a.getDate())}${M[a.getMonth()]}${a.getFullYear()} ${p2(a.getHours())}:${p2(a.getMinutes())}:${p2(a.getSeconds())}.000] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: ${x}\n`; };
+  const n = Date.now(), gel = ms => `Can't keep up! Is the server overloaded? Running ${ms}ms or 40 ticks behind`;
+  await fs.writeFile(`${d}/mesures.jsonl`, [n - 36e5, n - 30e5, n - 6e5].map(t => JSON.stringify({ t, n: 1, ms: 20, tps: 20 }) + '\n').join(''));
+  await fs.writeFile(`${d}/latest.log`, ligne(n - 50e5, 'Done (9s)! For help') + ligne(n - 49e5, gel(9000)) + ligne(n - 32e5, gel(2500)) + ligne(n - 31e5, gel(4000)) + ligne(n - 3e5, gel(3000)));
+  const h = new Historique({ etat: d, logs: d }); await h.charger(); assert.deepEqual(h.mesures.map(x => [x.gels, x.gelMax]), [[0, undefined], [2, 4000], [0, undefined]]); assert.deepEqual(h.gels, { n: 1, max: 3000 });
+  await h.mesurer({ enLigne: true, joueurs: ['a'], tps: 20, mspt: 20 }); assert.equal(h.mesures.at(-1).gels, 1); assert.equal(h.gels.n, 0);
+  const g = new Historique({ etat: d, logs: d }); await g.charger(); assert.equal(g.mesures.reduce((a, x) => a + x.gels, 0), 3); assert.equal(g.gels.n, 0);
 });

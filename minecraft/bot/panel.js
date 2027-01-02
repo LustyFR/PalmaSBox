@@ -3,6 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
+import { regrouper, parJoueurs } from './systeme.js';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 
@@ -12,7 +13,7 @@ const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 const hache = x => createHash('sha256').update(x).digest('hex');
 const lireJson = async (f, defaut) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return defaut; } };
 
-export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, crashs = null, verrou = null, nouveautes = null, botDiscord = null, rcon = async () => '', estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
+export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, crashs = null, verrou = null, nouveautes = null, botDiscord = null, rcon = async () => '', systeme = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
   const fichiers = new Map();
   for (const f of await fs.readdir(pages)) fichiers.set('/' + f, { type: TYPES[f.split('.').pop()] ?? 'application/octet-stream', corps: await fs.readFile(`${pages}/${f}`) });
   const F_SESSIONS = `${etat}/sessions-panel.json`;
@@ -39,6 +40,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
   const RETOUR = `${origine}/connexion/retour`;
 
   const cacheOutils = new Map();
+  let cacheEntites = null;
   let cacheEtat = null; // plusieurs pages ouvertes = une seule lecture du serveur toutes les 5 s
   const etatServeur = () => { if (!cacheEtat || Date.now() - cacheEtat.t > 5000) cacheEtat = { t: Date.now(), p: lireEtat() }; return cacheEtat.p; };
 
@@ -92,6 +94,13 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     },
     crashs: () => crashs.lister(),
     'monde-avant': () => fs.readFile(`${etat}/monde-avant.json`, 'utf8').then(JSON.parse).catch(() => null), // écrit par monde.sh
+    async performances(s, p) { // mesures prises toutes les 5 minutes, gardées 30 jours
+      const jours = { 1: 1, 7: 7, 30: 30 }[p.get('jours')] ?? 1, l = historique.mesures.filter(m => m.t > Date.now() - jours * 864e5), jour = historique.mesures.filter(m => m.t > Date.now() - 864e5);
+      if (!cacheEntites || Date.now() - cacheEntites.t > 60000) cacheEntites = { t: Date.now(), l: [...(await rcon('neoforge entity list').catch(() => '')).replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*(\d+): ([a-z0-9_.-]+:[a-z0-9_./-]+)/gm)].map(m => ({ n: +m[1], nom: m[2] })) };
+      const e = await etatServeur();
+      return { jours, points: regrouper(l), joueurs: parJoueurs(l), derniere: historique.mesures.at(-1) ?? null, gels: { n: jour.reduce((a, m) => a + (m.gels ?? 0), 0), max: Math.max(0, ...jour.map(m => m.gelMax ?? 0)) },
+        mondes: (e.mondes ?? []).slice(0, 8), memTotale: e.memTotale ?? null, memUtilisee: e.memUtilisee ?? null, tps: e.tps, mspt: e.mspt, enLigne: e.enLigne, entites: cacheEntites.l.slice(0, 12), ...await systeme?.maintenant() };
+    },
     'bot-discord': () => botDiscord.lire(),
     async 'crash-complet'(s, p) { const t = await crashs.complet(p.get('id') ?? ''); if (t === null) throw Object.assign(new Error('Rapport introuvable.'), { code: 404 }); return { texte: t }; },
     verrou: s => { const v = verrou.lire(); return v && (s.admin ? v : { motif: v.motif }); },
@@ -154,6 +163,11 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       if (b.confirmation !== 'NOUVEAU MONDE') throw Object.assign(new Error('Écris exactement NOUVEAU MONDE pour confirmer.'), { code: 400 });
       if (!/^[A-Za-z0-9 _-]{0,32}$/.test(graine)) throw Object.assign(new Error('Graine refusée : lettres sans accent, chiffres, espaces et tirets, 32 au plus.'), { code: 400 });
       return ['monde-action', { quoi: 'nouveau', graine }, true];
+    },
+    'sauvegarde-restaurer': b => {
+      if (b.confirmation !== 'RESTAURER') throw Object.assign(new Error('Écris exactement RESTAURER pour confirmer.'), { code: 400 });
+      if (!/^world-[0-9-]{1,30}\.tar\.gz$/.test(b.nom ?? '')) throw Object.assign(new Error('Sauvegarde introuvable.'), { code: 404 });
+      return ['monde-action', { quoi: 'restaurer', graine: b.nom }, true]; // monde.sh : 2e ligne = graine, ou nom de la sauvegarde
     },
     'monde-retour': () => ['monde-action', { quoi: 'retour' }, true],
     'monde-supprimer': b => { if (b.confirmation !== 'SUPPRIMER') throw Object.assign(new Error('Écris exactement SUPPRIMER pour confirmer.'), { code: 400 }); return ['monde-action', { quoi: 'supprimer' }, true]; },

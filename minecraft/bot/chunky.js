@@ -20,6 +20,7 @@ export class Chunky {
   async changerMonde(quoi) {
     const f = `${this.fichier}.avant`, autre = quoi === 'retour' ? await fs.readFile(f, 'utf8').then(JSON.parse).catch(() => ({})) : {};
     await fs.writeFile(f, JSON.stringify({ file: this.d.file, faites: this.d.faites }));
+    if (quoi === 'restaurer') autre.file = this.d.file; // même monde, plus tôt : la file reste à faire
     Object.assign(this.d, { seance: null, file: autre.file ?? [], faites: autre.faites ?? [] }); await this.garder();
   }
   async tache(monde) { // ce que Chunky a écrit à la pause, à l'arrêt ou à la fin

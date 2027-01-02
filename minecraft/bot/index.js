@@ -9,6 +9,7 @@ import { nettoyerObjets } from './objets.js';
 import { Monde } from './joueurs.js';
 import { fete, phraseSuivante, choisirPhrases, PHRASES } from './statuts.js';
 import { Reglages } from './reglages.js';
+import { Systeme } from './systeme.js';
 import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
@@ -293,12 +294,12 @@ const changerMonde = (quoi, graine, par) => uneSeule('changement de monde', asyn
   const regles = await monde.regles(), dire = t => rcon(`tellraw @a ${JSON.stringify({ text: `[Serveur] ${t}`, color: 'gold' })}`).catch(() => {});
   if (quoi === 'nouveau' && !Object.keys(regles).length) return { ok: false, texte: 'les règles du monde actuel sont illisibles, réessaie' };
   const liste = await rcon('list').catch(() => '');
-  if (liste && !/There are 0 of/.test(liste)) { await dire(`Changement de monde dans 1 minute (demandé par ${par}).`); await pause(50000); await dire('Changement de monde dans 10 secondes !'); await pause(10000); }
+  if (quoi !== 'restaurer' && liste && !/There are 0 of/.test(liste)) { await dire(`Changement de monde dans 1 minute (demandé par ${par}).`); await pause(50000); await dire('Changement de monde dans 10 secondes !'); await pause(10000); }
   if (liste) await rcon('save-all flush', 60000).catch(() => {});
   const r = await demanderAuVps('monde', 1800000, `${quoi}\n${graine}\n${JSON.stringify(regles)}\n`);
   if (r.ok) {
     await fs.rm(FERME, { force: true }); mortsConnues.clear(); // compteurs de morts d'un autre monde : pas de fausse annonce
-    await historique.ajouter([{ t: Date.now(), type: 'serveur', texte: quoi === 'nouveau' ? 'Nouveau monde' : 'Retour à l\'ancien monde', monde: true }]); await chunky.changerMonde(quoi);
+    await historique.ajouter([{ t: Date.now(), type: 'serveur', texte: { nouveau: 'Nouveau monde', retour: 'Retour à l\'ancien monde', restaurer: 'Sauvegarde restaurée' }[quoi], monde: true }]); await chunky.changerMonde(quoi);
   }
   return r;
 });
@@ -846,7 +847,7 @@ async function agir(commandName, options, admin) {
     const t = await changerReglages(options); await historique.noter(admin.nom, 'Panel', t); return `${t}.`;
   }
   if (commandName === 'monde-action') {
-    const noms = { nouveau: 'Nouveau monde', retour: 'Retour à l\'ancien monde', supprimer: 'Suppression de l\'ancien monde' };
+    const noms = { nouveau: 'Nouveau monde', retour: 'Retour à l\'ancien monde', restaurer: 'Restauration d\'une sauvegarde', supprimer: 'Suppression de l\'ancien monde' };
     await historique.noter(admin.nom, 'Panel', `${noms[options.quoi]} : demandé`);
     const r = await changerMonde(options.quoi, options.graine ?? '', admin.nom);
     direSurDiscord(`${r.ok ? '🌍' : '❌'} ${noms[options.quoi]} : ${r.texte}\n-# Par ${admin.nom}, depuis le panel`, r.ok ? 0x57f287 : 0xed4245, 'commandes');
@@ -888,6 +889,8 @@ const veille = new Veille({
   redemarrer: async texte => { await historique.noter('Veille', 'Automatique', 'Redémarrage : mémoire presque pleine'); direSurDiscord(texte, 0xe67e22, 'commandes'); const r = await demanderAuVps('redemarrer'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes'); },
 });
 await veille.charger();
+const systeme = new Systeme();
+historique.systeme = async () => { const j = await veille.lireJava().catch(() => null); return { ...await systeme.mesurer(), java: j == null ? null : Math.round(j * 100) }; };
 const appliquerReglages = () => { Object.assign(REGLES, { tps: reglages.alertes.tps, mesures: reglages.alertes.minutes, lag: reglages.actif('lag') }); choisirPhrases(reglages.d.phrases); };
 appliquerReglages();
 const crashs = new Crashs(), verrou = new Verrou({ rcon }), nouveautes = new Nouveautes();
@@ -940,7 +943,7 @@ await quetesDuMonde();
 setInterval(quetesDuMonde, 600000); // filet de sécurité si une ligne du journal a été manquée
 setInterval(() => historique.suivre(), 3000);
 // Une panne du panel ne doit pas arrêter le bot. L'identifiant de l'application est la première partie du jeton du bot.
-await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky, crashs, verrou, nouveautes, botDiscord, rcon,
+await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky, crashs, verrou, nouveautes, botDiscord, rcon, systeme,
   estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
   prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
   .catch(e => console.log('Panel non démarré :', e.message));

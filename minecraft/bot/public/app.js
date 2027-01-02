@@ -91,6 +91,7 @@ const A = {
 Object.assign(A, {
   nouveauMonde: () => lancer('monde-nouveau', { titre: 'Repartir sur un nouveau monde ?', texte: 'Constructions, inventaires, quêtes, Palmes, compétences, équipes et colonies repartent de zéro pour tout le monde. L\'ancien monde est mis de côté et tu peux y revenir. La liste blanche, les admins, les bannis et les règles du jeu restent. Les joueurs sont prévenus 1 minute avant.', bouton: 'Créer le nouveau monde', danger: true, champs: [{ cle: 'graine', nom: 'Graine (au hasard si vide)', max: 32, motif: '[A-Za-z0-9 _\\-]*', aide: 'Lettres sans accent, chiffres, espaces et tirets' }, { cle: 'confirmation', nom: 'Écris NOUVEAU MONDE pour confirmer', requis: true, max: 13, motif: 'NOUVEAU MONDE', aide: 'NOUVEAU MONDE, en majuscules' }] }),
   ancienMonde: () => lancer('monde-retour', { titre: 'Revenir à l\'ancien monde ?', texte: 'L\'ancien monde reprend sa place, avec ses inventaires et ses quêtes. Le monde actuel est mis de côté à son tour. Les joueurs sont prévenus 1 minute avant.', bouton: 'Revenir à l\'ancien monde', danger: true }),
+  restaurer: x => lancer('sauvegarde-restaurer', { titre: 'Restaurer cette sauvegarde ?', texte: `Le monde revient à l'état de la sauvegarde (${depuis(x.date)}) : constructions, inventaires et quêtes. Ce qui a été fait depuis reste dans le monde actuel, mis de côté, et tu peux y revenir. Les joueurs sont prévenus 1 minute avant la fermeture.`, bouton: 'Restaurer', danger: true, champs: [{ cle: 'confirmation', nom: 'Écris RESTAURER pour confirmer', requis: true, max: 9, motif: 'RESTAURER', aide: 'RESTAURER, en majuscules' }] }, { nom: x.nom }),
   supprimerMonde: () => lancer('monde-supprimer', { titre: 'Supprimer le monde mis de côté ?', texte: 'Il est effacé du serveur pour toujours. Le monde actuel n\'est pas touché.', bouton: 'Supprimer pour toujours', danger: true, champs: [{ cle: 'confirmation', nom: 'Écris SUPPRIMER pour confirmer', requis: true, max: 9, motif: 'SUPPRIMER', aide: 'SUPPRIMER, en majuscules' }] }),
   arreter: () => lancer('arreter', { titre: 'Arrêter le serveur ?', texte: 'Les joueurs connectés sont prévenus 30 secondes avant et le monde est enregistré. Le serveur reste fermé jusqu\'à ce que tu le démarres, ou jusqu\'à une mise à jour du modpack. Pas de sauvegarde automatique pendant ce temps.', bouton: 'Arrêter', danger: true }),
   demarrer: () => lancer('demarrer', { titre: 'Démarrer le serveur ?', texte: 'Il sera jouable dans 2 à 3 minutes.', bouton: 'Démarrer' }),
@@ -143,7 +144,7 @@ function survol(svg, boite, W, n, position, contenu) {
   svg.addEventListener('pointerleave', () => { bulle.hidden = true; contenu(-1); });
   boite.append(bulle);
 }
-function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = 'var(--s1)' }) {
+function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = 'var(--s1)', repere = null, aide = null }) {
   const l = mesures.filter(m => m[cle] != null);
   if (l.length < 2) return h('section', { class: 'panneau' }, h('h2', {}, titre), h('p', { class: 'doux' }, 'La courbe apparaît après une dizaine de minutes de mesures (une toutes les 5 minutes).'));
   const W = 560, H = 190, g = 34, b = 24, t0 = l[0].t, t1 = l.at(-1).t, haut = max ?? Math.max(1, ...l.map(m => m[cle])) ;
@@ -153,6 +154,7 @@ function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = 'var(--
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${titre} : dernière valeur ${nb(l.at(-1)[cle], d)}${unite}` },
     [0, haut / 2, haut].flatMap(v => [s('line', { x1: g, x2: W - 8, y1: Y(v), y2: Y(v), stroke: 'var(--trait)' }), s('text', { x: g - 7, y: Y(v) + 4, 'text-anchor': 'end' }, nb(v, haut < 4 ? 1 : 0))]),
     [t0, t1].map((t, i) => s('text', { x: X(t), y: H - 5, 'text-anchor': i ? 'end' : 'start' }, long ? dateCourte(t) : heure(t))),
+    repere && [s('line', { x1: g, x2: W - 8, y1: Y(repere.v), y2: Y(repere.v), stroke: 'var(--brume)', 'stroke-dasharray': '4 4' }), s('text', { x: W - 8, y: Y(repere.v) - 5, 'text-anchor': 'end' }, repere.nom)],
     s('path', { d: p, fill: 'none', stroke: couleur, 'stroke-width': 2, 'stroke-linejoin': 'round' }), trait, point, s('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' }));
   const boite = h('div', { class: 'graphe' }, svg);
   survol(svg, boite, W, l.length, i => X(l[i].t), i => {
@@ -160,7 +162,7 @@ function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = 'var(--
     const m = l[i], x = X(m.t); trait.setAttribute('x1', x); trait.setAttribute('x2', x); point.setAttribute('cx', x); point.setAttribute('cy', Y(m[cle]));
     return [h('strong', {}, nb(m[cle], d) + unite), ` ${long ? 'le ' + dateCourte(m.t) + ' ' : ''}à ${heure(m.t)}`];
   });
-  return h('section', { class: 'panneau' }, h('h2', {}, titre), boite);
+  return h('section', { class: 'panneau' }, h('h2', {}, titre), aide && h('p', { class: 'doux petit' }, aide), boite);
 }
 function tempsParJour(jours) {
   const totaux = {}; for (const j of jours) for (const [n, m] of Object.entries(j.joueurs)) totaux[n] = (totaux[n] ?? 0) + m;
@@ -338,7 +340,7 @@ const PAGES = {
       ['Expulser', avec(enJeu, PERSONNE, () => lancer('kick', { titre: 'Expulser un joueur', texte: 'Il pourra revenir aussitôt.', bouton: 'Expulser', danger: true, champs: [parmi('Joueur connecté', enJeu), raison] }))],
       ['Bannir', avec(connus, 'Aucun joueur connu.', () => lancer('ban', { titre: 'Bannir un joueur', texte: 'Il sera déconnecté et ne pourra plus revenir.', bouton: 'Bannir', danger: true, champs: [parmi('Joueur', m.filter(x => !x.banni).map(x => x.nom)), raison] }))],
       ['Débannir', avec(bannis, 'Personne n\'est banni.', () => lancer('deban', { titre: 'Débannir un joueur', bouton: 'Débannir', champs: [parmi('Joueur banni', bannis)] }))]];
-    const MOTS = { 'Arrêter': 'stop fermer éteindre serveur', 'Démarrer': 'start ouvrir allumer serveur', 'Redémarrer': 'restart reboot serveur', 'Verrouiller': 'test lock fermer accès serveur', 'Déverrouiller': 'test unlock ouvrir accès serveur', 'Mettre à jour le pack': 'modpack maj curseforge', 'Forcer une mise à jour': 'modpack maj curseforge lien ancienne', 'Nouveau monde': 'reset régénérer graine seed zéro ancien', 'Télécharger une sauvegarde': 'backup', 'Réglages du bot Discord': 'salons messages', 'Enregistrer le monde': 'save sauvegarde', 'Rapports de crash': 'plantage erreur bug mod', 'Nettoyer les objets au sol': 'clear lag items', 'Expulser': 'kick', 'Bannir': 'ban', 'Débannir': 'unban pardon', 'Rendre muet': 'mute', 'Rendre la parole': 'unmute', 'Téléporter au spawn': 'tp', 'Téléporter vers un joueur': 'tp', 'Donner un objet': 'give', 'Donner des niveaux': 'xp expérience', 'Donner des Palmes': 'argent monnaie', 'Mode créatif': 'gamemode', 'Mode survie': 'gamemode', 'Matin': 'heure jour temps', 'Nuit': 'heure temps', 'Beau temps': 'météo soleil', 'Pluie': 'météo', 'Orage': 'météo' };
+    const MOTS = { 'Arrêter': 'stop fermer éteindre serveur', 'Démarrer': 'start ouvrir allumer serveur', 'Redémarrer': 'restart reboot serveur', 'Verrouiller': 'test lock fermer accès serveur', 'Déverrouiller': 'test unlock ouvrir accès serveur', 'Mettre à jour le pack': 'modpack maj curseforge', 'Forcer une mise à jour': 'modpack maj curseforge lien ancienne', 'Nouveau monde': 'reset régénérer graine seed zéro ancien', 'Télécharger ou restaurer une sauvegarde': 'backup', 'Réglages du bot Discord': 'salons messages', 'Enregistrer le monde': 'save sauvegarde', 'Performances': 'lag cpu processeur mémoire ram disque tps mesures', 'Rapports de crash': 'plantage erreur bug mod', 'Nettoyer les objets au sol': 'clear lag items', 'Expulser': 'kick', 'Bannir': 'ban', 'Débannir': 'unban pardon', 'Rendre muet': 'mute', 'Rendre la parole': 'unmute', 'Téléporter au spawn': 'tp', 'Téléporter vers un joueur': 'tp', 'Donner un objet': 'give', 'Donner des niveaux': 'xp expérience', 'Donner des Palmes': 'argent monnaie', 'Mode créatif': 'gamemode', 'Mode survie': 'gamemode', 'Matin': 'heure jour temps', 'Nuit': 'heure temps', 'Beau temps': 'météo soleil', 'Pluie': 'météo', 'Orage': 'météo' };
     const boutons = l => h('div', { class: 'filtres' }, l.map(([n, f]) => h('button', { 'data-mots': MOTS[n], onclick: typeof f === 'string' ? () => cmd(f) : f }, n)));
     const wl = m.filter(x => x.whitelist);
     const plat = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), rien = h('p', { class: 'doux', hidden: true }, 'Aucune commande ne correspond. Essaie un autre mot, ou la console.');
@@ -352,7 +354,7 @@ const PAGES = {
       rien.hidden = vus > 0;
     };
     const grille = h('div', { class: 'deux' },
-        h('section', { class: 'panneau' }, h('h2', {}, 'Serveur'), h('p', { class: 'doux' }, etat.enLigne ? `En ligne, ${enJeu.length} joueur${enJeu.length > 1 ? 's' : ''} connecté${enJeu.length > 1 ? 's' : ''}.` : etat.ferme ? 'Fermé par un admin.' : 'Ne répond pas.'), boutons([...serveur(etat), ...(etat.enLigne ? [['Enregistrer le monde', 'save-all']] : []), ['Forcer une mise à jour', A.forcer], ['Rapports de crash', () => { location.hash = '#crashs'; }], ['Nouveau monde', () => { location.hash = '#carte'; }], ['Télécharger une sauvegarde', () => { location.hash = '#sauvegardes'; }], ['Réglages du bot Discord', () => { location.hash = '#bot'; }]])),
+        h('section', { class: 'panneau' }, h('h2', {}, 'Serveur'), h('p', { class: 'doux' }, etat.enLigne ? `En ligne, ${enJeu.length} joueur${enJeu.length > 1 ? 's' : ''} connecté${enJeu.length > 1 ? 's' : ''}.` : etat.ferme ? 'Fermé par un admin.' : 'Ne répond pas.'), boutons([...serveur(etat), ...(etat.enLigne ? [['Enregistrer le monde', 'save-all']] : []), ['Forcer une mise à jour', A.forcer], ['Performances', () => { location.hash = '#performances'; }], ['Rapports de crash', () => { location.hash = '#crashs'; }], ['Nouveau monde', () => { location.hash = '#carte'; }], ['Télécharger ou restaurer une sauvegarde', () => { location.hash = '#sauvegardes'; }], ['Réglages du bot Discord', () => { location.hash = '#bot'; }]])),
         h('section', { class: 'panneau' }, h('h2', {}, 'Joueurs'), h('label', {}, 'Pour qui', cible), !enJeu.length && h('p', { class: 'doux' }, 'Personne n\'est connecté : ces boutons n\'auront pas d\'effet.'), boutons(J)),
         h('section', { class: 'panneau' }, h('h2', {}, 'Communication'), boutons([['Écrire aux joueurs', A.message], ['Annonce à l\'écran', A.annonce]])),
         h('section', { class: 'panneau' }, h('h2', {}, 'Monde'), boutons(W)),
@@ -403,9 +405,9 @@ const PAGES = {
   async sauvegardes() {
     const l = await api('sauvegardes');
     return [h('div', { class: 'tete' }, h('div', {}, h('h1', {}, 'Sauvegardes'), h('p', { class: 'doux' }, l.length ? `Dernière : ${depuis(l[0].date)}. ${l.length} en tout, ${taille(l.reduce((a, x) => a + x.taille, 0))}.` : 'Aucune sauvegarde pour l\'instant.')), h('button', { class: 'principal', onclick: A.sauvegarde }, 'Sauvegarder')),
-      l.length > 0 && h('section', { class: 'panneau' }, h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', { class: 'nombre' }, 'Taille'), h('th', {}, 'Fichier'), h('th', {}, h('span', { 'aria-label': 'Actions' })))), h('tbody', {}, l.map(x => h('tr', {}, h('td', {}, `${jourLong(x.date)} à ${heure(x.date)}`), h('td', { class: 'nombre' }, taille(x.taille)), h('td', { class: 'doux petit' }, x.nom), h('td', {}, x.enCours ? h('span', { class: 'etiquette' }, 'En cours') : h('a', { class: 'bouton', href: '/api/sauvegarde-fichier?nom=' + encodeURIComponent(x.nom), download: x.nom }, 'Télécharger')))))))),
+      l.length > 0 && h('section', { class: 'panneau' }, h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', { class: 'nombre' }, 'Taille'), h('th', {}, 'Fichier'), h('th', {}, h('span', { 'aria-label': 'Actions' })))), h('tbody', {}, l.map(x => h('tr', {}, h('td', {}, `${jourLong(x.date)} à ${heure(x.date)}`), h('td', { class: 'nombre' }, taille(x.taille)), h('td', { class: 'doux petit' }, x.nom), h('td', {}, x.enCours ? h('span', { class: 'etiquette' }, 'En cours') : h('a', { class: 'bouton', href: '/api/sauvegarde-fichier?nom=' + encodeURIComponent(x.nom), download: x.nom }, 'Télécharger'), !x.enCours && h('button', { onclick: () => A.restaurer(x) }, 'Restaurer')))))))),
       l.length > 0 && h('p', { class: 'doux' }, 'Garde les fichiers téléchargés pour toi : ils contiennent le monde, les inventaires et le mot de passe de la console.'),
-      h('p', { class: 'doux' }, 'Une sauvegarde automatique toutes les 12 heures, gardée 2 jours. La restauration se fait sur le VPS.')];
+      h('p', { class: 'doux' }, 'Une sauvegarde automatique toutes les 12 heures, gardée 2 jours. Pour revenir en arrière après une restauration : page Monde.')];
   },
   async regles() {
     const d = await api('reglages'), v = d.regles;
@@ -453,6 +455,32 @@ const PAGES = {
         h('section', { class: 'panneau' }, h('h2', {}, 'Alerte de lenteur'), h('label', {}, 'Prévenir sous (TPS, 20 au maximum)', h('input', { type: 'number', name: 'tps', min: 5, max: 19, step: 1, required: true, value: d.alertes.tps })), h('label', {}, 'Pendant combien de minutes', h('input', { type: 'number', name: 'minutes', min: 1, max: 30, step: 1, required: true, value: d.alertes.minutes })), h('div', { class: 'cases' }, coche('mention', 'Mentionner les admins dans les alertes', d.alertes.mention)), h('a', { href: '#membres' }, 'Choisir les admins')),
         h('section', { class: 'panneau' }, h('h2', {}, 'Phrases de statut'), h('p', { class: 'doux' }, 'Une par ligne, affichées à tour de rôle sous le nom du bot. 50 au plus.'), phrases, h('div', {}, h('button', { type: 'button', onclick: () => { phrases.value = d.origine.join('\n'); } }, 'Remettre les phrases d\'origine')))),
         h('div', {}, h('button', { class: 'principal', disabled: !d.connecte }, 'Enregistrer')))];
+  },
+  async performances(jours = '1') {
+    const d = await api('performances?jours=' + encodeURIComponent(jours)), P = d.points, m = d.derniere ?? {}, go = x => x == null ? '?' : `${nb(x, 1)} Go`, pc = x => x == null ? '?' : `${nb(x)} %`;
+    const haut = (c, min) => Math.ceil(Math.max(min, ...P.map(x => x[c] ?? 0)) / 10) * 10, periode = { 1: 'sur 24 heures', 7: 'sur 7 jours', 30: 'sur 30 jours' }[d.jours];
+    const tuile = (n, v, t) => mesure(n, v, t), ms = d.mspt;
+    return [h('div', { class: 'tete' }, h('div', {}, h('h1', {}, 'Performances'), h('p', { class: 'doux' }, 'Une mesure toutes les 5 minutes, gardée 30 jours.')),
+      h('div', { class: 'filtres', role: 'group', 'aria-label': 'Période' }, [[1, '24 heures'], [7, '7 jours'], [30, '30 jours']].map(([v, n]) => h('button', { 'aria-pressed': String(d.jours === v), onclick: () => { location.hash = '#performances/' + v; } }, n)))),
+      h('section', { class: 'mesures six', 'aria-label': 'En ce moment' },
+        tuile('Calcul du jeu', ms == null ? 'Hors ligne' : `${nb(ms, 1)} ms`, ms == null ? 'Le serveur ne répond pas' : ms < 40 ? 'Fluide, limite 50 ms' : ms < 50 ? 'Proche de la limite de 50 ms' : 'Trop lent, limite 50 ms'),
+        tuile('Gels en 24 heures', nb(d.gels.n), d.gels.n ? `Le plus long : ${nb(d.gels.max / 1000, 1)} s` : 'Aucun'),
+        tuile('Processeur du VPS', pc(m.cpu), d.coeurs ? `Moyenne de 5 min, ${d.coeurs} cœurs` : 'Moyenne de 5 min'),
+        tuile('Mémoire du jeu', pc(m.java), 'Occupée après nettoyage'),
+        tuile('Mémoire du VPS', go(d.memUtilisee), `sur ${go(d.memTotale)}, réservée par le jeu`),
+        tuile('Disque', `${go(d.disqueLibre)} libres`, `sur ${go(d.disqueTotal)}`)),
+      h('div', { class: 'deux' },
+        courbe(P, 'ms', { titre: `Calcul du jeu ${periode}`, max: haut('ms', 60), unite: ' ms', d: 1, repere: { v: 50, nom: 'Limite' }, aide: 'Temps pour calculer un instant de jeu. Au-dessus de 50 ms, le jeu ralentit.' }),
+        courbe(P, 'gels', { titre: `Gels ${periode}`, unite: ' gels', aide: 'Retards de 2 secondes ou plus. Ceux du démarrage ne comptent pas.' }),
+        courbe(P, 'tps', { titre: `TPS les plus bas ${periode}`, max: 20, d: 1, aide: '20 est parfait.' }),
+        courbe(P, 'n', { titre: `Joueurs ${periode}`, aide: 'À comparer avec les autres courbes.' }),
+        courbe(P, 'cpu', { titre: `Processeur du VPS ${periode}`, max: 100, unite: ' %', aide: d.coeurs ? `Le jeu se calcule surtout sur un seul cœur : ${nb(100 / d.coeurs)} % peut déjà suffire à le saturer.` : null }),
+        courbe(P, 'java', { titre: `Mémoire du jeu ${periode}`, max: 100, unite: ' %', repere: { v: 90, nom: 'Redémarrage si personne ne joue' } }),
+        courbe(P, 'mem', { titre: `Mémoire du VPS ${periode}`, max: Math.ceil(d.memTotale ?? 12), unite: ' Go', d: 1 }),
+        courbe(P, 'disque', { titre: `Disque utilisé ${periode}`, max: Math.ceil(d.disqueTotal ?? 100), unite: ' Go', d: 1 })),
+      h('section', { class: 'panneau' }, h('h2', {}, `Selon le nombre de joueurs, ${periode}`), d.joueurs.length ? h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, ['Joueurs', 'Heures mesurées', 'Calcul habituel', 'Dans les pires moments', 'Gels par heure'].map(x => h('th', { class: 'nombre' }, x)))), h('tbody', {}, d.joueurs.map(x => h('tr', {}, [nb(x.n), nb(x.heures, 1), `${nb(x.ms, 1)} ms`, `${nb(x.msHaut, 1)} ms`, x.gels == null ? '?' : nb(x.gels, 1)].map(y => h('td', { class: 'nombre' }, y))))))) : h('p', { class: 'doux' }, 'Pas encore de mesure.')),
+      h('div', { class: 'deux' }, h('section', { class: 'panneau' }, h('h2', {}, 'Mondes les plus lourds maintenant'), d.mondes.length ? h('table', {}, h('tbody', {}, d.mondes.map(x => h('tr', {}, h('td', {}, x.nom), h('td', { class: 'nombre' }, `${nb(x.ms, 1)} ms`))))) : h('p', { class: 'doux' }, 'Le serveur ne répond pas.')),
+        h('section', { class: 'panneau' }, h('h2', {}, 'Entités les plus nombreuses'), h('p', { class: 'doux petit' }, 'Dans l\'Overworld, en ce moment.'), d.entites.length ? h('table', {}, h('tbody', {}, d.entites.map(x => h('tr', {}, h('td', {}, x.nom.replace('minecraft:', '')), h('td', { class: 'nombre' }, nb(x.n)))))) : h('p', { class: 'doux' }, 'Liste indisponible.')))];
   },
   async crashs() {
     const l = await api('crashs');

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Nouveau monde, retour à l'ancien, suppression de l'ancien. Lancé par le panel (bot-demandes.sh), page Monde.
-# Usage : sudo ./monde.sh nouveau [GRAINE] [RÈGLES JSON] | retour | supprimer      Dernière ligne affichée = réponse pour le panel. Code 0 = réussi.
+# Nouveau monde, retour à l'ancien, restauration d'une sauvegarde, suppression de l'ancien. Lancé par le panel (bot-demandes.sh), page Monde.
+# Usage : sudo ./monde.sh nouveau [GRAINE] [RÈGLES JSON] | retour | restaurer world-….tar.gz | supprimer      Dernière ligne affichée = réponse pour le panel. Code 0 = réussi.
 # Le monde est déplacé, jamais copié ni effacé : il attend dans monde-avant/ (un seul à la fois). « retour » échange les deux, donc rien n'est perdu non plus.
 set -u
 BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, VERROU et ESSAIS : seulement pour les tests
@@ -72,6 +72,29 @@ case "${1:-}" in
     docker compose stop -t 60 mc >/dev/null 2>&1; echange
     ouvrir && e="le monde actuel est resté en place" || e="le monde actuel est resté en place, mais le serveur ne répond pas encore"
     docker start mc-sauvegardes >/dev/null 2>&1; fin 1 "l'ancien monde n'a pas démarré, $e" ;;
+  restaurer)   # le monde de la sauvegarde seulement : ni les mods, ni la config, ni la liste blanche
+    F="${2:-}"; PRET=monde-restaure
+    [[ $F =~ ^world-[0-9-]{1,30}\.tar\.gz$ ]] && [ -f "sauvegardes/$F" ] || fin 1 "sauvegarde introuvable"
+    [ ! -e $MIS ] || fin 1 "un autre monde est déjà mis de côté : reviens dessus ou supprime-le d'abord"
+    sauvegarde_en_cours && fin 1 "sauvegarde en cours, réessaie dans quelques minutes"
+    BESOIN=$(( $(du -s --block-size=1G data/world | cut -f1) + 6 ))
+    [ "$(df --output=avail -BG . | tail -1 | tr -dc 0-9)" -ge $BESOIN ] || fin 1 "pas assez de place sur le disque (il faut $BESOIN Go libres)"
+    # décompression pendant que le serveur tourne, en priorité basse ; le jeu n'est fermé qu'ensuite
+    rm -rf $PRET; mkdir $PRET; P=$(tar tzf "sauvegardes/$F" 2>/dev/null | head -1); [[ $P == ./* ]] && P=./ || P=""
+    nice -n 19 ionice -c 3 tar xzf "sauvegardes/$F" -C $PRET "${P}world" 2>/dev/null && [ -f $PRET/world/level.dat ] || { rm -rf $PRET; fin 1 "sauvegarde illisible, rien n'a été changé"; }
+    dire() { r "tellraw @a $(jq -nc --arg t "[Serveur] $1" '{text:$t,color:"gold"}')" </dev/null >/dev/null; }
+    r list | grep -qE "There are [1-9]" && { dire "Retour à une sauvegarde dans 1 minute."; sleep 50; dire "Retour à une sauvegarde dans 10 secondes !"; sleep 10; }
+    fermer
+    ranger $MIS || { [ -d data/world ] || poser $MIS; ouvrir; docker start mc-sauvegardes >/dev/null 2>&1; rm -rf $PRET; fin 1 "impossible de ranger le monde actuel, il reste en place"; }
+    poser $PRET; mkdir -p $TACHES; chown 1000:1000 $TACHES; graine ""
+    if ouvrir; then docker start mc-sauvegardes >/dev/null 2>&1; fiche
+      discord_embed "🌍 **Sauvegarde restaurée**"$'\n'"Le monde est revenu à l'état du $(sed -E 's/world-([0-9]{4})([0-9]{2})([0-9]{2})-([0-9]{2})([0-9]{2}).*/\3\/\2\/\1 à \4:\5/' <<<"$F")." $VERT ANNONCE >/dev/null
+      fin 0 "Sauvegarde restaurée. Le monde d'avant est mis de côté."; fi
+    docker logs --tail 400 mc > bot-etat/monde-echec.log 2>&1
+    docker compose stop -t 60 mc >/dev/null 2>&1
+    rm -rf data/world $TACHES; poser $MIS   # la copie décompressée, seulement elle : l'archive reste
+    ouvrir && e="le monde actuel est resté en place" || e="le monde actuel est resté en place, mais le serveur ne répond pas encore"
+    docker start mc-sauvegardes >/dev/null 2>&1; fin 1 "la sauvegarde n'a pas démarré, $e" ;;
   supprimer)
     [ -d $MIS ] || fin 1 "aucun ancien monde mis de côté"
     rm -rf "${BASE:?}/$MIS" && rm -f $FICHE && fin 0 "Ancien monde supprimé."; fin 1 "suppression incomplète, à regarder sur le VPS" ;;

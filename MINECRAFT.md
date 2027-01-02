@@ -100,7 +100,7 @@ compléter à chaque nouvelle commande), annonces drôles d'arrivée, de départ
 
 **Retiré le 2026-12-23** (« tout est déjà dans le modpack ») : pseudos, cœurs, morts, flèches et vision nocturne en jeu. Le pack gère couleurs,
 équipes, joueurs et météo avec `/palma` (équipes vanilla `palma_*`, ne pas y toucher).
-**Volontairement absents** : restauration de sauvegarde, `/carte` (« c'est null », ne pas la reproposer).
+**Volontairement absents** (Discord ; la restauration est sur le panel depuis le 2027-01-02) : restauration de sauvegarde, `/carte` (« c'est null », ne pas la reproposer).
 
 ---
 
@@ -138,7 +138,8 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - **Forcer une mise à jour** (2027-01-02) : lien CurseForge d'une version que la détection ne voit pas → `maj-palma.sh curseforge:NUMÉRO` (projet Palma seulement). Version plus ancienne que la dernière : `.maj-bloquee` retient la mise à jour automatique jusqu'à la publication suivante.
 - **Sauvegardes** : téléchargement par les admins, avec reprise, 2 à la fois au plus. Le fichier contient `server.properties`, donc le mot de passe RCON.
 - **Règles du jeu** : toutes les gamerules lues dans `level.dat` (mods compris). `playersSleepingPercentage` est réglé par `palma_quotidien.js`. La difficulté revient à celle de `docker-compose.yml` au redémarrage.
-- **Nouveau monde** (`monde.sh`, page Monde, 2027-01-02) : le monde est déplacé dans `~/minecraft/monde-avant/` (un seul, hors sauvegardes automatiques), jamais effacé sans demande. Repris dans le neuf : `datapacks/`, `serverconfig/`, règles du jeu (sauf `palmaIle`, `spawnRadius`, `playersSleepingPercentage`). « Revenir » échange les deux. Si le neuf ne démarre pas, l'ancien revient seul (journal : `bot-etat/monde-echec.log`). 15 Go libres au moins. La pré-génération suit son monde.
+- **Nouveau monde** (`monde.sh`, page Monde, 2027-01-02) : le monde est déplacé dans `~/minecraft/monde-avant/` (un seul, hors sauvegardes automatiques), jamais effacé sans demande. Repris dans le neuf : `datapacks/`, `serverconfig/`, règles du jeu (sauf `palmaIle`, `spawnRadius`, `playersSleepingPercentage`). « Revenir » échange les deux. **Restaurer une sauvegarde** (page Sauvegardes) passe par le même script : monde de l'archive seulement, décompressé serveur ouvert, monde actuel mis de côté. Si le neuf ne démarre pas, l'ancien revient seul (journal : `bot-etat/monde-echec.log`). 15 Go libres au moins. La pré-génération suit son monde.
+- **Performances** (`bot/systeme.js`, 2027-01-02) : processeur, mémoire de Java, mémoire et disque du VPS, temps par tick, TPS, gels. Une mesure toutes les 5 minutes dans `bot-etat/mesures.jsonl`, 30 jours. Gels = lignes « Can't keep up » du journal, sauf les 5 minutes après un démarrage.
 - Essais : `node --test minecraft/essais/panel.test.mjs`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 

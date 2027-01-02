@@ -44,7 +44,7 @@ export function lireLigne(brut) {
 
 export class Historique {
   constructor({ etat = '/etat', logs = '/logs', max = 20000 } = {}) {
-    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, fSucces: `${etat}/succes-fr.json`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, completer: async e => e, surQuetes: () => {}, surProgres: () => {}, surChat: () => {}, surVote: () => {}, surAbsent: () => {} });
+    Object.assign(this, { fichier: `${etat}/historique.jsonl`, fMesures: `${etat}/mesures.jsonl`, fSucces: `${etat}/succes-fr.json`, logs, max, liste: [], mesures: [], dernier: 0, position: 0, inode: null, enCours: false, gels: { n: 0, max: 0 }, completer: async e => e, systeme: async () => ({}), surQuetes: () => {}, surProgres: () => {}, surChat: () => {}, surVote: () => {}, surAbsent: () => {} });
   }
   // Titres des succès en français (traductions/generer.py). Titre inconnu : gardé en anglais.
   async titresSucces() {
@@ -57,6 +57,7 @@ export class Historique {
     const lire = async f => (await fs.readFile(f, 'utf8').catch(() => '')).split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
     this.liste = (await lire(this.fichier)).sort((a, b) => a.t - b.t); await this.traduire(this.liste);
     this.mesures = (await lire(this.fMesures)).filter(m => m.t > Date.now() - 30 * 864e5);
+    this.sansGels = new Set(this.mesures.filter(m => m.gels == null)); // mesures d'avant le suivi des gels : complétées avec le journal du jour
     this.dernier = this.liste.reduce((n, e) => e.src === 'log' ? Math.max(n, e.t) : n, 0);
     // Journaux archivés pas encore lus (premier lancement, ou bot arrêté pendant un redémarrage du serveur)
     for (const f of (await fs.readdir(this.logs).catch(() => [])).filter(f => /^\d{4}-\d\d-\d\d-\d+\.log\.gz$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
@@ -64,10 +65,25 @@ export class Historique {
       if (!st || st.mtimeMs < this.dernier) continue;
       try { await this.avaler(gunzipSync(await fs.readFile(`${this.logs}/${f}`)).toString('utf8')); } catch {}
     }
-    await this.suivre();
+    await this.suivre(); this.sansGels = null;
     await fs.writeFile(this.fMesures, this.mesures.map(m => JSON.stringify(m) + '\n').join(''));
   }
+  // Gels : « Can't keep up » du journal. Ceux des 5 premières minutes après un démarrage sont normaux.
+  compterGels(texte) {
+    let debut = null;
+    for (const l of texte.split('\n')) {
+      const m = l.match(LIGNE); if (!m) continue;
+      const [, j, mo, a, h, mi, s, ms, , , suite] = m, t = new Date(+a, MOIS[mo], +j, +h, +mi, +s, +ms).getTime(); debut ??= t;
+      if (/^Done \(/.test(suite)) this.demarre = t;
+      const g = suite.match(/^Can't keep up!.*Running (\d+)ms/); if (!g || t - (this.demarre ?? 0) < 3e5) continue;
+      const derniere = this.mesures.at(-1)?.t ?? 0;
+      if (t > derniere) { if (t > Date.now() - 9e5) { this.gels.n++; this.gels.max = Math.max(this.gels.max, +g[1]); } continue; }
+      const x = this.mesures.find(y => y.t >= t); if (this.sansGels?.has(x)) { x.gels = (x.gels ?? 0) + 1; x.gelMax = Math.max(x.gelMax ?? 0, +g[1]); }
+    }
+    if (debut) for (const x of this.sansGels ?? []) if (x.t >= debut) x.gels ??= 0;
+  }
   async avaler(texte) {
+    this.compterGels(texte);
     const seuil = this.dernier, neufs = [];
     for (const l of texte.split('\n')) { const e = lireLigne(l); if (e && e.t > seuil) neufs.push({ ...e, src: 'log' }); }
     if (!neufs.length) return;
@@ -123,7 +139,8 @@ export class Historique {
   noter(par, via, texte) { return this.ajouter([{ t: Date.now(), type: 'admin', par, via, texte: String(texte).slice(0, 300) }]).catch(e => console.log('Historique :', e.message)); }
   async mesurer(etat) {
     if (Date.now() - (this.mesures.at(-1)?.t ?? 0) < 290000) return;
-    const m = { t: Date.now(), n: etat.enLigne ? etat.joueurs.length : null, tps: etat.tps, ms: etat.mspt, mem: etat.memUtilisee ? +etat.memUtilisee.toFixed(2) : null };
+    const m = { t: Date.now(), n: etat.enLigne ? etat.joueurs.length : null, tps: etat.tps, ms: etat.mspt, mem: etat.memUtilisee ? +etat.memUtilisee.toFixed(2) : null, ...await this.systeme(), gels: this.gels.n, gelMax: this.gels.max };
+    this.gels = { n: 0, max: 0 };
     this.mesures.push(m);
     if (this.mesures.length > 9000) this.mesures.shift();
     await fs.appendFile(this.fMesures, JSON.stringify(m) + '\n').catch(() => {});
