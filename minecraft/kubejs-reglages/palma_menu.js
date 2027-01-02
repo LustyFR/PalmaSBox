@@ -1,62 +1,80 @@
 // /palma seul : menu à cliquer avec toutes les commandes des joueurs (demande de Lusty, 2027-01-02). Avant : une liste de texte (palma_ile.js, du pack).
 // En mode /admin : seulement les commandes des admins. Sinon : seulement celles des joueurs, et l'entrée du mode admin pour un op.
-// Rien à installer chez les joueurs. Une commande que le joueur n'a pas le droit d'utiliser n'apparaît pas.
+// Raccourci : Maj + F, détecté par le mod serveur (Menus.java). Rien à installer chez les joueurs. Une commande que le joueur n'a pas le droit d'utiliser n'apparaît pas.
 // Le nom du fichier compte : lu après palma_ile.js, son /palma remplace celui du pack. Les /palma <mot> restent ceux du pack.
 (function () {
   var occupe = {} // un clic à la fois par joueur
-  // [colonne, ligne, objet, titre, explication, commande, commande au clic droit]. « @… » : ouvre une liste de joueurs.
+  // Décor du pack : image « PALMA » de la police palma:gui (celle de la table Palma), déjà chez tous les joueurs. 5 rangées de 9 cases, sans case en haut à l'avant-dernière place.
+  var DECOR = { text: '\uF801\uE008', font: 'palma:gui', color: 'white' }, RANGEES = 5
+  // [colonne, ligne, objet, titre, explication, commande, commande au clic droit]. « @… » : ouvre un autre menu (MENUS plus bas).
   var MENU = [
-    [1, 0, 'minecraft:compass', 'Spawn', 'Retourner au point de départ', 'spawn'],
-    [2, 0, 'minecraft:red_bed', 'Maison', 'Clic gauche : y aller\nClic droit : enregistrer ta maison ici', 'home', 'sethome'],
-    [3, 0, 'minecraft:recovery_compass', 'Retour en arrière', 'Revenir où tu étais avant ta mort ou ta téléportation', 'back'],
+    // Se déplacer
+    [0, 0, 'minecraft:compass', 'Spawn', 'Retourner au point de départ', 'spawn'],
+    [1, 0, 'minecraft:red_bed', 'Mes maisons', 'Y aller, en ajouter ou en supprimer', '@maisons'],
+    [2, 0, 'minecraft:iron_pickaxe', 'Monde minage', 'Y aller, ou en revenir', 'palma mine'],
+    [3, 0, 'minecraft:jungle_sapling', 'Île de Palma', 'Clic gauche : aller sur l\'île\nClic droit : revenir d\'où tu viens', 'palma ile', 'palma retour'],
     [4, 0, 'minecraft:ender_pearl', 'Téléportation au hasard', 'Partir explorer un endroit inconnu', 'rtp'],
-    [5, 0, 'minecraft:player_head', 'Rejoindre un joueur', 'Lui envoyer une demande de téléportation', '@tpa'],
-    [6, 0, 'minecraft:jungle_sapling', 'Île de Palma', 'Clic gauche : aller sur l\'île\nClic droit : revenir d\'où tu viens', 'palma ile', 'palma retour'],
-    [7, 0, 'minecraft:iron_pickaxe', 'Mine', 'Aller à la mine', 'palma mine'],
-
-    [1, 1, 'minecraft:gold_ingot', 'Mes Palmes', 'Voir ton solde', 'palma solde'],
-    [2, 1, 'minecraft:gold_nugget', 'Envoyer des Palmes', 'Choisir un joueur, puis écrire le montant', '@payer'],
-    [3, 1, 'minecraft:golden_helmet', 'Classement', 'Les meilleurs joueurs', 'palma classement'],
-    [4, 1, 'minecraft:chest', 'Quête communautaire', 'Où en est la quête de la semaine', 'palma communaute'],
-    [5, 1, 'minecraft:book', 'Album', 'Ouvrir ton album', 'palma album'],
-    [6, 1, 'minecraft:spyglass', 'Joueurs', 'Qui est là', 'palma joueurs'],
-    [7, 1, 'minecraft:sunflower', 'Météo', 'Le temps qu\'il fait et qu\'il va faire', 'palma meteo'],
-
-    [2, 2, 'minecraft:clock', 'Passer la nuit', 'Lancer un vote, ou voter oui\nClic droit : voter non', 'votejour oui', 'votejour non'],
-    [3, 2, 'minecraft:bell', 'Redémarrer le serveur', 'Lancer un vote, ou voter oui : il faut l\'accord de tous\nClic droit : voter non', 'voteredemarrage oui', 'voteredemarrage non'],
-    [5, 2, 'minecraft:white_bed', 'Absent', 'Dire que tu es AFK. Bouge pour revenir', 'afk'],
-    [6, 2, 'minecraft:name_tag', 'Discord', 'Le lien du Discord', 'palma discord'],
-
-    [1, 3, 'minecraft:writable_book', 'Messages du tchat', 'Choisir ce que tu vois dans le tchat', 'tchat'],
-    [2, 3, 'minecraft:cyan_dye', 'Couleur', 'La couleur de ton pseudo et de ton équipe', 'palma couleur'],
-    [3, 3, 'minecraft:globe_banner_pattern', 'Langue', 'La langue des textes de Palma', 'palma langue'],
-    [4, 3, 'minecraft:bundle', 'Inventaire', 'Passer de l\'inventaire Palma à celui de Minecraft', 'palma inventaire'],
-    [5, 3, 'minecraft:music_disc_cat', 'Musique', 'Couper ou remettre la musique', 'palma musique'],
-    [6, 3, 'minecraft:firework_rocket', 'Farces', 'Couper ou remettre les farces', 'palma farces'],
-    [7, 3, 'minecraft:command_block', 'Mode admin', 'Spectateur et invisible. Refaire pour arrêter', 'admin']
+    [5, 0, 'minecraft:recovery_compass', 'Retour en arrière', 'Revenir où tu étais avant ta mort ou ta téléportation', 'back'],
+    [8, 0, 'minecraft:command_block', 'Mode admin', 'Spectateur et invisible\nLe menu montre alors les commandes des admins', 'admin'],
+    // Les autres joueurs
+    [0, 1, 'minecraft:player_head', 'Rejoindre un joueur', 'Lui demander de te téléporter sur lui', '@tpa'],
+    [1, 1, 'minecraft:lead', 'Inviter un joueur', 'Lui demander de venir sur toi', '@tpahere'],
+    [2, 1, 'minecraft:spyglass', 'Joueurs', 'Qui est là', 'palma joueurs'],
+    [3, 1, 'minecraft:paper', 'Message privé', 'Choisir un joueur, puis écrire', '@msg'],
+    [4, 1, 'minecraft:name_tag', 'Discord', 'Le lien du Discord', 'palma discord'],
+    [5, 1, 'minecraft:white_bed', 'Absent', 'Dire que tu es AFK. Bouge pour revenir', 'afk'],
+    // Palmes et progression
+    [0, 2, 'minecraft:gold_ingot', 'Mes Palmes', 'Voir ton solde', 'palma solde'],
+    [1, 2, 'minecraft:gold_nugget', 'Envoyer des Palmes', 'Choisir un joueur, puis écrire le montant', '@payer'],
+    [2, 2, 'minecraft:golden_helmet', 'Classement', 'Les meilleurs joueurs', 'palma classement'],
+    [3, 2, 'minecraft:chest', 'Quête communautaire', 'Où en est la quête de la semaine', 'palma communaute'],
+    [4, 2, 'minecraft:book', 'Album', 'Ouvrir ton album', 'palma album'],
+    [5, 2, 'minecraft:clock', 'Temps de jeu', 'Qui a joué le plus longtemps', 'leaderboard time_played'],
+    [6, 2, 'minecraft:skeleton_skull', 'Morts', 'Qui est mort le plus souvent', 'leaderboard deaths'],
+    // Serveur
+    [0, 3, 'minecraft:yellow_bed', 'Passer la nuit', 'Lancer un vote, ou voter oui\nClic droit : voter non', 'votejour oui', 'votejour non'],
+    [1, 3, 'minecraft:bell', 'Redémarrer le serveur', 'Lancer un vote, ou voter oui : il faut l\'accord de tous\nClic droit : voter non', 'voteredemarrage oui', 'voteredemarrage non'],
+    [2, 3, 'minecraft:sunflower', 'Météo', 'Le temps qu\'il fait et qu\'il va faire', 'palma meteo'],
+    [3, 3, 'minecraft:ender_chest', 'Coffre de l\'Ender', 'L\'ouvrir d\'ici', 'enderchest'],
+    [4, 3, 'minecraft:cauldron', 'Poubelle', 'Ce que tu y mets est détruit', 'trashcan'],
+    // Réglages
+    [0, 4, 'minecraft:writable_book', 'Messages du tchat', 'Choisir ce que tu vois dans le tchat', 'tchat'],
+    [1, 4, 'minecraft:cyan_dye', 'Couleur', 'La couleur de ton pseudo et de ton équipe', 'palma couleur'],
+    [2, 4, 'minecraft:globe_banner_pattern', 'Langue', 'La langue des textes de Palma', 'palma langue'],
+    [3, 4, 'minecraft:bundle', 'Inventaire', 'Passer de l\'inventaire Palma à celui de Minecraft', 'palma inventaire'],
+    [4, 4, 'minecraft:music_disc_cat', 'Musique', 'Couper ou remettre la musique', 'palma musique'],
+    [5, 4, 'minecraft:firework_rocket', 'Farces', 'Couper ou remettre les farces', 'palma farces']
   ]
-
   // « JOUEUR » est remplacé par le joueur choisi. « ? » au début : la commande est proposée dans le tchat, à compléter.
   var MENU_ADMIN = [
-    [1, 0, 'minecraft:ender_pearl', 'Aller vers un joueur', 'Te téléporter sur lui', 'tp @s JOUEUR'],
-    [2, 0, 'minecraft:lead', 'Amener un joueur', 'Le téléporter sur toi', 'tp JOUEUR @s'],
-    [3, 0, 'minecraft:golden_apple', 'Soigner un joueur', 'Rendre la vie et la faim', 'effect give JOUEUR minecraft:instant_health 1 10', null, 'effect give JOUEUR minecraft:saturation 1 20'],
-    [4, 0, 'minecraft:chest', 'Donner un objet', 'Choisir un joueur, puis écrire l\'objet', '?give JOUEUR '],
-    [5, 0, 'minecraft:experience_bottle', 'Donner des niveaux', 'Choisir un joueur, puis écrire le nombre', '?xp add JOUEUR '],
-    [6, 0, 'minecraft:gold_ingot', 'Donner des Palmes', 'Écrire le montant, puis le joueur', '?palma admin give money '],
-    [7, 0, 'minecraft:iron_door', 'Expulser un joueur', 'Choisir un joueur, puis écrire la raison', '?kick JOUEUR '],
-
-    [1, 1, 'minecraft:sunflower', 'Matin', 'Mettre le matin', 'time set day'],
-    [2, 1, 'minecraft:clock', 'Nuit', 'Mettre la nuit', 'time set night'],
-    [3, 1, 'minecraft:dandelion', 'Beau temps', 'Arrêter la pluie', 'weather clear'],
-    [4, 1, 'minecraft:water_bucket', 'Pluie', 'Faire pleuvoir', 'weather rain'],
-    [5, 1, 'minecraft:lightning_rod', 'Orage', 'Lancer un orage', 'weather thunder'],
-    [6, 1, 'minecraft:hopper', 'Nettoyer les objets au sol', 'Supprimés après le compte à rebours', 'nettoyerobjets'],
-    [7, 1, 'minecraft:emerald', 'Renouveler la boutique', 'Changer les articles du jour pour tout le monde', 'palma admin reload shop'],
-
-    [3, 2, 'minecraft:goat_horn', 'Écrire à tous', 'Un message au nom du serveur', '?say '],
-    [4, 2, 'minecraft:barrier', 'Quitter le mode admin', 'Redevenir un joueur normal', 'admin'],
-    [5, 2, 'minecraft:golden_carrot', 'Vision nocturne', 'Pendant 10 minutes', 'effect give @s minecraft:night_vision 600 0 true']
+    // Joueurs
+    [0, 0, 'minecraft:ender_pearl', 'Aller vers un joueur', 'Te téléporter sur lui', 'tp @s JOUEUR'],
+    [1, 0, 'minecraft:lead', 'Amener un joueur', 'Le téléporter sur toi', 'tp JOUEUR @s'],
+    [2, 0, 'minecraft:golden_apple', 'Soigner un joueur', 'Rendre la vie', 'heal JOUEUR'],
+    [3, 0, 'minecraft:cooked_beef', 'Nourrir un joueur', 'Rendre la faim', 'feed JOUEUR'],
+    [4, 0, 'minecraft:chest', 'Voir un inventaire', 'Ouvrir l\'inventaire d\'un joueur', 'invsee JOUEUR'],
+    [5, 0, 'minecraft:ender_chest', 'Voir un coffre de l\'Ender', 'Ouvrir celui d\'un joueur', 'enderchest JOUEUR'],
+    [8, 0, 'minecraft:barrier', 'Quitter le mode admin', 'Redevenir un joueur normal', 'admin'],
+    // Donner
+    [0, 1, 'minecraft:bundle', 'Donner un objet', 'Choisir un joueur, puis écrire l\'objet', '?give JOUEUR '],
+    [1, 1, 'minecraft:experience_bottle', 'Donner des niveaux', 'Choisir un joueur, puis écrire le nombre, avec « levels » à la fin', '?xp add JOUEUR '],
+    [2, 1, 'minecraft:gold_ingot', 'Donner des Palmes', 'Écrire le montant, puis le joueur', '?palma admin give money '],
+    // Sanctions
+    [0, 2, 'minecraft:paper', 'Rendre muet', 'Choisir un joueur, puis écrire la durée', '?mute JOUEUR '],
+    [1, 2, 'minecraft:bell', 'Rendre la parole', 'Enlever le mode muet d\'un joueur', 'unmute JOUEUR'],
+    [2, 2, 'minecraft:iron_door', 'Expulser un joueur', 'Choisir un joueur, puis écrire la raison', '?kick JOUEUR '],
+    [3, 2, 'minecraft:iron_bars', 'Bannir un joueur', 'Choisir un joueur, puis écrire la raison', '?ban JOUEUR '],
+    // Monde
+    [0, 3, 'minecraft:sunflower', 'Matin', 'Mettre le matin', 'time set day'],
+    [1, 3, 'minecraft:clock', 'Nuit', 'Mettre la nuit', 'time set night'],
+    [2, 3, 'minecraft:dandelion', 'Beau temps', 'Arrêter la pluie', 'weather clear'],
+    [3, 3, 'minecraft:water_bucket', 'Pluie', 'Faire pleuvoir', 'weather rain'],
+    [4, 3, 'minecraft:lightning_rod', 'Orage', 'Lancer un orage', 'weather thunder'],
+    // Serveur
+    [0, 4, 'minecraft:hopper', 'Nettoyer les objets au sol', 'Supprimés après le compte à rebours', 'nettoyerobjets'],
+    [1, 4, 'minecraft:emerald', 'Renouveler la boutique', 'Changer les articles du jour pour tout le monde', 'palma admin reload shop'],
+    [2, 4, 'minecraft:goat_horn', 'Écrire à tous', 'Un message au nom du serveur', '?say '],
+    [3, 4, 'minecraft:golden_carrot', 'Vision nocturne', 'Pendant 10 minutes', 'effect give @s minecraft:night_vision 600 0 true']
   ]
 
   // Le joueur a-t-il cette commande ? Parcourt les mots fixes de la commande, avec ses droits à lui.
@@ -85,23 +103,50 @@
     c.setRightClicked(e => { ensuite(p, droite || gauche) })
   }
   function autres(p) { var l = []; p.server.players.forEach(j => { if (String(j.getUuid()) !== String(p.getUuid()) && (estAdmin(p) || !estAdmin(j))) l.push(String(j.username)) }); return l.sort() } // un joueur en mode /admin est invisible, ici aussi
-  function choisir(p, titre, action) {
-    var l = autres(p).slice(0, 45)
+  function ouvrir(p, remplir) { p.openChestGUI(Text.of(DECOR), RANGEES, remplir) }
+  function choisir(p, action) {
+    var l = autres(p).slice(0, 27)
     if (l.length === 0) { p.tell(Text.of('Aucun autre joueur connecté.').gray()); return }
-    p.openChestGUI(Text.of(titre), Math.ceil(l.length / 9), gui => {
-      l.forEach((nom, i) => { bouton(p, gui, i % 9, Math.floor(i / 9), Item.of('minecraft:player_head'), nom, 'Cliquer pour choisir', () => { action(nom) }) })
+    ouvrir(p, gui => {
+      bouton(p, gui, 8, 0, Item.of('minecraft:arrow'), 'Retour', 'Revenir au menu', () => { menu(p) })
+      l.forEach((nom, i) => { bouton(p, gui, i % 9, 1 + Math.floor(i / 9), Item.of('minecraft:player_head'), nom, 'Cliquer pour choisir', () => { action(nom) }) })
+    })
+  }
+  // Maisons de FTB Essentials : clic gauche pour y aller, clic droit pour supprimer (avec confirmation)
+  function nomsMaisons(p) {
+    var l = [], d = Java.loadClass('dev.ftb.mods.ftbessentials.util.FTBEPlayerData')['getOrCreate(net.minecraft.world.entity.player.Player)'](p)
+    if (d.isPresent()) d.get().homeManager().getNames().forEach(n => { l.push(String(n)) })
+    return l.sort()
+  }
+  function maisons(p) {
+    var l = nomsMaisons(p)
+    ouvrir(p, gui => {
+      bouton(p, gui, 8, 0, Item.of('minecraft:arrow'), 'Retour', 'Revenir au menu', () => { menu(p) })
+      bouton(p, gui, 0, 0, Item.of('minecraft:lime_bed'), 'Ajouter une maison ici', 'Écrire son nom. Un nom déjà pris la déplace ici', () => { proposer(p, 'sethome ') })
+      l.slice(0, 27).forEach((nom, i) => {
+        bouton(p, gui, i % 9, 1 + Math.floor(i / 9), Item.of('minecraft:red_bed'), nom, 'Clic gauche : y aller\nClic droit : la supprimer', () => { lancer(p, 'home ' + nom) }, () => { supprimer(p, nom) })
+      })
+    })
+  }
+  function supprimer(p, nom) {
+    ouvrir(p, gui => {
+      bouton(p, gui, 3, 2, Item.of('minecraft:lime_wool'), 'Garder ' + nom, 'Revenir à tes maisons', () => { maisons(p) })
+      bouton(p, gui, 5, 2, Item.of('minecraft:red_wool'), 'Supprimer ' + nom, 'Le lieu ne change pas, seule la téléportation disparaît', () => { lancer(p, 'delhome ' + nom); maisons(p) })
     })
   }
   // Propose une commande à compléter : un clic l'écrit dans le tchat, Entrée l'envoie
   function proposer(p, commande) {
     p.server.runCommandSilent('tellraw ' + p.username + ' ' + JSON.stringify(['', { text: '[Palma] ', color: 'gold' }, { text: '[Cliquer pour compléter : /' + commande + '…]', color: 'green', bold: true, clickEvent: { action: 'suggest_command', value: '/' + commande } }]))
   }
-  var LISTES = {
-    '@tpa': { commande: 'tpa', ouvrir: p => choisir(p, 'Rejoindre qui ?', nom => { lancer(p, 'tpa ' + nom) }) },
-    '@payer': { commande: 'palma payer', ouvrir: p => choisir(p, 'Envoyer des Palmes à qui ?', nom => { proposer(p, 'palma payer ' + nom + ' ') }) }
+  var MENUS = {
+    '@maisons': { commande: 'home', ouvrir: maisons },
+    '@tpa': { commande: 'tpa', ouvrir: p => choisir(p, nom => { lancer(p, 'tpa ' + nom) }) },
+    '@tpahere': { commande: 'tpahere', ouvrir: p => choisir(p, nom => { lancer(p, 'tpahere ' + nom) }) },
+    '@msg': { commande: 'msg', ouvrir: p => choisir(p, nom => { proposer(p, 'msg ' + nom + ' ') }) },
+    '@payer': { commande: 'palma payer', ouvrir: p => choisir(p, nom => { proposer(p, 'palma payer ' + nom + ' ') }) }
   }
   function menuAdmin(p) {
-    p.openChestGUI(Text.of('Palma, mode admin'), 3, gui => {
+    ouvrir(p, gui => {
       MENU_ADMIN.forEach(m => {
         var ecrire = m[5].charAt(0) === '?', commande = ecrire ? m[5].substring(1) : m[5]
         if (!permise(p, commande.split(' ')[0])) return
@@ -109,17 +154,16 @@
           if (!estAdmin(p)) return // sorti du mode admin entre-temps
           var c = commande.replace('JOUEUR', nom)
           if (ecrire) proposer(p, c); else lancer(p, c)
-          if (m[7]) lancer(p, m[7].replace('JOUEUR', nom))
         }
-        bouton(p, gui, m[0], m[1], Item.of(m[2]), m[3], m[4], () => { if (commande.indexOf('JOUEUR') >= 0) choisir(p, m[3], faire); else faire('') })
+        bouton(p, gui, m[0], m[1], Item.of(m[2]), m[3], m[4], () => { if (commande.indexOf('JOUEUR') >= 0) choisir(p, faire); else faire('') })
       })
     })
   }
   function menu(p) {
     if (estAdmin(p)) { menuAdmin(p); return }
-    p.openChestGUI(Text.of('Palma'), 4, gui => {
+    ouvrir(p, gui => {
       MENU.forEach(m => {
-        var liste = LISTES[m[5]]
+        var liste = MENUS[m[5]]
         if (!permise(p, liste ? liste.commande : m[5])) return
         bouton(p, gui, m[0], m[1], Item.of(m[2]), m[3], m[4], () => { if (liste) liste.ouvrir(p); else lancer(p, m[5]) }, m[6] ? () => { lancer(p, m[6]) } : null)
       })
@@ -127,6 +171,13 @@
   }
   ServerEvents.commandRegistry(event => {
     event.register(event.commands.literal('palma').executes(ctx => { var p = ctx.source.player; if (!p) return 0; menu(p); return 1 }))
+  })
+  // Le raccourci est annoncé une seule fois à chacun
+  PlayerEvents.loggedIn(event => {
+    var p = event.player, d = p.persistentData
+    if (d.contains('palma_menu_vu')) return
+    d.putBoolean('palma_menu_vu', true)
+    p.server.scheduleInTicks(200, () => { if (!p.hasDisconnected()) p.tell(Text.of('[Palma] ').gold().append(Text.of('Nouveau : appuie sur Maj + F pour ouvrir le menu Palma (ou tape /palma).').white())) })
   })
   PlayerEvents.loggedOut(event => { delete occupe[String(event.player.getUuid())] })
 })()
