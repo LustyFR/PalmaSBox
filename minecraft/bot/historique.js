@@ -82,7 +82,8 @@ export class Historique {
     for (const e of neufs) if (e.type === 'vote' && e.t > Date.now() - 60000) this.surVote(e);
     for (const e of neufs) if (e.type === 'absent' && e.t > Date.now() - 120000) this.surAbsent(e);
   }
-  dejaLa(e) { return this.liste.some(x => x.type === 'quete' && x.q === e.q && (x.eq === e.eq || x.t === e.t) && (e.src !== 'log' || Math.abs(x.t - e.t) < 6e5)); }
+  // Monde changé : une quête d'avant le changement n'empêche pas de noter la même dans l'autre monde
+  dejaLa(e) { const s = this.liste.findLast(x => x.monde)?.t ?? 0; return this.liste.some(x => (x.t >= s) === (e.t >= s) && x.type === 'quete' && x.q === e.q && (x.eq === e.eq || x.t === e.t) && (e.src !== 'log' || Math.abs(x.t - e.t) < 6e5)); }
   async importerQuetes(l) { const n = l.filter(e => !this.dejaLa(e)); if (n.length) await this.ajouter(n); return n.length; }
   sessions(nom, enLigne = []) {
     const l = []; let a = null; const fermer = t => { if (a != null) l.push({ debut: a, fin: t }); a = null; };

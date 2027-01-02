@@ -91,6 +91,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       return s.admin || s.uuid === u ? f : { ...f, etat: null, prive: true }; // position, vie et inventaire : au joueur et aux admins seulement
     },
     crashs: () => crashs.lister(),
+    'monde-avant': () => fs.readFile(`${etat}/monde-avant.json`, 'utf8').then(JSON.parse).catch(() => null), // écrit par monde.sh
     'bot-discord': () => botDiscord.lire(),
     async 'crash-complet'(s, p) { const t = await crashs.complet(p.get('id') ?? ''); if (t === null) throw Object.assign(new Error('Rapport introuvable.'), { code: 404 }); return { texte: t }; },
     verrou: s => { const v = verrou.lire(); return v && (s.admin ? v : { motif: v.motif }); },
@@ -148,6 +149,14 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     demarrer: () => ['demarrer', {}, true],
     verrouiller: b => ['verrou-action', { quoi: 'fermer', joueurs: b.joueurs, motif: phrase(b.motif, 100) }],
     deverrouiller: () => ['verrou-action', { quoi: 'ouvrir' }],
+    'monde-nouveau': b => {
+      const graine = String(b.graine ?? '').trim();
+      if (b.confirmation !== 'NOUVEAU MONDE') throw Object.assign(new Error('Écris exactement NOUVEAU MONDE pour confirmer.'), { code: 400 });
+      if (!/^[A-Za-z0-9 _-]{0,32}$/.test(graine)) throw Object.assign(new Error('Graine refusée : lettres sans accent, chiffres, espaces et tirets, 32 au plus.'), { code: 400 });
+      return ['monde-action', { quoi: 'nouveau', graine }, true];
+    },
+    'monde-retour': () => ['monde-action', { quoi: 'retour' }, true],
+    'monde-supprimer': b => { if (b.confirmation !== 'SUPPRIMER') throw Object.assign(new Error('Écris exactement SUPPRIMER pour confirmer.'), { code: 400 }); return ['monde-action', { quoi: 'supprimer' }, true]; },
     maj: () => ['maj', {}],
     'maj-forcer': b => { // version que la détection automatique ne voit pas, ou plus ancienne : page de la version, ou de son pack serveur ; le VPS vérifie que le fichier est bien du projet Palma
       const n = String(b.lien ?? '').trim().match(/^https:\/\/(?:www\.)?curseforge\.com\/minecraft\/modpacks\/palma\/(?:files|download)\/(\d{1,12})(?:[/?#]\S*)?$/)?.[1];
@@ -163,7 +172,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     'reglages-bot': b => ['reglages-bot', { salons: b.salons, messages: b.messages, alertes: b.alertes, phrases: b.phrases }],
   };
 
-  const LONGUES = { sauvegarde: 'Sauvegarde lancée. Le résultat arrive dans l\'historique.', redemarrer: 'Redémarrage dans 30 secondes, les joueurs sont prévenus.', arreter: 'Fermeture du serveur : dans 30 secondes si quelqu\'un joue, tout de suite sinon. Le résultat arrive dans l\'historique.', demarrer: 'Démarrage lancé. Le serveur sera jouable dans 2 à 3 minutes.' };
+  const LONGUES = { 'monde-action': 'C\'est lancé. Le résultat arrive dans l\'historique, en 5 à 10 minutes pour un changement de monde.', sauvegarde: 'Sauvegarde lancée. Le résultat arrive dans l\'historique.', redemarrer: 'Redémarrage dans 30 secondes, les joueurs sont prévenus.', arreter: 'Fermeture du serveur : dans 30 secondes si quelqu\'un joue, tout de suite sinon. Le résultat arrive dans l\'historique.', demarrer: 'Démarrage lancé. Le serveur sera jouable dans 2 à 3 minutes.' };
 
   // Téléchargement d'une sauvegarde (10 Go) : envoyée au fil de l'eau, avec reprise. Deux à la fois au plus, pour ne pas gêner le jeu.
   let envois = 0;

@@ -1,7 +1,7 @@
 // node --test minecraft/essais/panel.test.mjs   (sans serveur Minecraft, sans Discord)
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
-import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
+import { Chunky } from '../bot/chunky.js'; import { Historique } from '../bot/historique.js'; import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
 const dossier = () => fs.mkdtemp(path.join(os.tmpdir(), 'palma-'));
 const RAPPORT = `---- Minecraft Crash Report ----
 // Oops
@@ -75,4 +75,13 @@ test('réglages du bot : contrôlés, gardés, salons d\'origine par défaut', a
   assert.deepEqual(await r.changer({ ...ok, salons: { discussion: base.discussion, annonce: '100000000000000003' }, messages: { morts: false }, phrases: [' Une  phrase ', ''] }, ['100000000000000003']), ['annonce']);
   const s = new Reglages({ etat, salons: base }); await s.charger();
   assert.equal(s.salon('annonce'), '100000000000000003'); assert.equal(s.actif('morts'), false); assert.equal(s.actif('crashs'), true); assert.deepEqual(s.d.phrases, ['Une phrase']); assert.deepEqual(s.alertes, { tps: 15, minutes: 5, mention: false });
+});
+test('changement de monde : la pré-génération et les quêtes suivent leur monde', async () => {
+  const etat = await dossier(), c = new Chunky({ rcon: async () => '', etat }); await c.charger();
+  c.d.file = [{ monde: 'minecraft:overworld', x: 0, z: 0, rayon: 100 }]; c.d.programme = { heure: '03:00' };
+  await c.changerMonde('nouveau'); assert.equal(c.d.file.length, 0); assert.ok(c.d.programme);
+  await c.changerMonde('retour'); assert.equal(c.d.file.length, 1);
+  const h = new Historique({ etat, logs: etat }), q = (t, src) => ({ t, type: 'quete', q: 'a', eq: 'e', src });
+  await h.ajouter([q(1000, 'log')]); assert.equal(h.dejaLa(q(9e9, 'import')), true);
+  await h.ajouter([{ t: 2000, type: 'serveur', texte: 'Nouveau monde', monde: true }]); assert.equal(h.dejaLa(q(9e9, 'import')), false); assert.equal(h.dejaLa(q(1000, 'import')), true);
 });

@@ -241,9 +241,9 @@ async function tourSuivi() {
 }
 
 // ---------- Actions exécutées par le VPS (sauvegarde, redémarrage) ----------
-async function demanderAuVps(type, attente = 240000) {
+async function demanderAuVps(type, attente = 240000, contenu = '') {
   const id = randomUUID();
-  await fs.writeFile(`/demandes/${id}.${type}`, '');
+  await fs.writeFile(`/demandes/${id}.tmp`, contenu); await fs.rename(`/demandes/${id}.tmp`, `/demandes/${id}.${type}`); // jamais lue à moitié écrite
   for (const debut = Date.now(); Date.now() - debut < attente; await pause(2000)) {
     for (const ext of ['ok', 'erreur']) {
       try {
@@ -285,6 +285,23 @@ const arreterServeur = par => uneSeule('arrêt', async () => {
   const r = await demanderAuVps('arreter'); if (!r.ok) await fs.rm(FERME, { force: true }); return r;
 });
 const demarrerServeur = () => uneSeule('démarrage', async () => { const r = await demanderAuVps('demarrer'); if (r.ok) await fs.rm(FERME, { force: true }); return r; });
+
+// Nouveau monde, retour à l'ancien, suppression de l'ancien : monde.sh sur le VPS
+const changerMonde = (quoi, graine, par) => uneSeule('changement de monde', async () => {
+  if (quoi === 'supprimer') return demanderAuVps('monde', 600000, 'supprimer\n');
+  if (await veille.sauvegardeEnCours()) return { ok: false, texte: 'sauvegarde en cours, réessaie dans quelques minutes' };
+  const regles = await monde.regles(), dire = t => rcon(`tellraw @a ${JSON.stringify({ text: `[Serveur] ${t}`, color: 'gold' })}`).catch(() => {});
+  if (quoi === 'nouveau' && !Object.keys(regles).length) return { ok: false, texte: 'les règles du monde actuel sont illisibles, réessaie' };
+  const liste = await rcon('list').catch(() => '');
+  if (liste && !/There are 0 of/.test(liste)) { await dire(`Changement de monde dans 1 minute (demandé par ${par}).`); await pause(50000); await dire('Changement de monde dans 10 secondes !'); await pause(10000); }
+  if (liste) await rcon('save-all flush', 60000).catch(() => {});
+  const r = await demanderAuVps('monde', 1800000, `${quoi}\n${graine}\n${JSON.stringify(regles)}\n`);
+  if (r.ok) {
+    await fs.rm(FERME, { force: true }); mortsConnues.clear(); // compteurs de morts d'un autre monde : pas de fausse annonce
+    await historique.ajouter([{ t: Date.now(), type: 'serveur', texte: quoi === 'nouveau' ? 'Nouveau monde' : 'Retour à l\'ancien monde', monde: true }]); await chunky.changerMonde(quoi);
+  }
+  return r;
+});
 
 // ---------- État du serveur ----------
 async function lireEtat() {
@@ -827,6 +844,13 @@ async function agir(commandName, options, admin) {
   }
   if (commandName === 'reglages-bot') {
     const t = await changerReglages(options); await historique.noter(admin.nom, 'Panel', t); return `${t}.`;
+  }
+  if (commandName === 'monde-action') {
+    const noms = { nouveau: 'Nouveau monde', retour: 'Retour à l\'ancien monde', supprimer: 'Suppression de l\'ancien monde' };
+    await historique.noter(admin.nom, 'Panel', `${noms[options.quoi]} : demandé`);
+    const r = await changerMonde(options.quoi, options.graine ?? '', admin.nom);
+    direSurDiscord(`${r.ok ? '🌍' : '❌'} ${noms[options.quoi]} : ${r.texte}\n-# Par ${admin.nom}, depuis le panel`, r.ok ? 0x57f287 : 0xed4245, 'commandes');
+    if (!r.ok) throw new Error(r.texte); return r.texte;
   }
   if (commandName === 'verrou-action') {
     const avant = verrou.lire(); let t;

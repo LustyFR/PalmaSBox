@@ -16,6 +16,12 @@ export class Chunky {
     this.d.file ??= []; // zones à faire l'une après l'autre, serveur vide : { monde, x, z, rayon }. Écrite à la main dans chunky.json, bot arrêté
     if (this.d.seance && !this.d.seance.auto) this.d.seance.fin = null; } // séance à la main d'avant le 2026-12-24 : elle avait une durée
   garder() { return fs.writeFile(this.fichier, JSON.stringify(this.d)); }
+  // Le monde change (panel, « Nouveau monde ») : la file et les zones finies suivent leur monde, le programme de nuit reste
+  async changerMonde(quoi) {
+    const f = `${this.fichier}.avant`, autre = quoi === 'retour' ? await fs.readFile(f, 'utf8').then(JSON.parse).catch(() => ({})) : {};
+    await fs.writeFile(f, JSON.stringify({ file: this.d.file, faites: this.d.faites }));
+    Object.assign(this.d, { seance: null, file: autre.file ?? [], faites: autre.faites ?? [] }); await this.garder();
+  }
   async tache(monde) { // ce que Chunky a écrit à la pause, à l'arrêt ou à la fin
     const t = await fs.readFile(`${this.data}/config/chunky/tasks/${monde.replace(':', '/')}.properties`, 'utf8').catch(() => null); if (t === null) return null;
     const p = Object.fromEntries(t.split('\n').map(l => l.split('=')).filter(x => x.length === 2).map(x => x.map(y => y.trim())));

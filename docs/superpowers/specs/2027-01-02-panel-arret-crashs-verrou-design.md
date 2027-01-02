@@ -17,3 +17,5 @@ Ajouts demandés le même jour :
 - **Sauvegardes** : téléchargement depuis le panel.
 - **Règles du jeu** : toutes les gamerules, mods compris.
 - **Mise en ligne** : en une seule fois, à la demande de Lusty.
+- **Nouveau monde** : même modpack, graine au choix, confirmation à taper, ancien monde gardé de côté avec retour possible. Retenu : déplacer le dossier (immédiat, sans place en plus) ; écarté : archiver puis effacer (long, 10 Go de plus).
+- **Autre modpack** : pas de bouton, `maj-palma.sh` n'accepte que Palma et le panel en dépend. Au cas par cas.

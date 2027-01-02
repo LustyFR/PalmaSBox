@@ -1,12 +1,14 @@
 #!/bin/bash
 # Exécute les actions demandées par le bot Discord (fichiers déposés dans bot-demandes/).
 cd /home/debian/minecraft/bot-demandes || exit 0
-for f in *.sauvegarde *.redemarrer *.maj *.arreter *.demarrer; do
+for f in *.sauvegarde *.redemarrer *.maj *.arreter *.demarrer *.monde; do
   [ -e "$f" ] || continue
-  id="${f%.*}"; type="${f##*.}"; lien=""; [ "$type" = maj ] && lien=$(head -c 500 "$f" | head -1); rm -f "$f"
+  id="${f%.*}"; type="${f##*.}"; lien=""; [ "$type" = maj ] && lien=$(head -c 500 "$f" | head -1); [ "$type" = monde ] && mapfile -t l < <(head -c 20000 "$f"); rm -f "$f"
   [[ $id =~ ^[0-9a-f-]{36}$ ]] || continue
   if [ "$type" = maj ]; then ../maj-palma.sh "$lien"; continue; fi   # donne ses étapes lui-même sur Discord
   case "$type" in
+    monde)   # lignes : action, graine, règles (JSON). monde.sh contrôle tout.
+      if out=$(../monde.sh "${l[0]:-}" "${l[1]:-}" "${l[2]:-}" 2>&1); then r=ok; else r=erreur; fi; texte=$(tail -1 <<<"$out") ;;
     sauvegarde)
       if out=$(docker exec mc-sauvegardes backup now 2>&1); then
         r=ok; s=$(ls -t ../sauvegardes | head -1); texte="$s ($(du -h "../sauvegardes/$s" | cut -f1))"

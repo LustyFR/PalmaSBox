@@ -138,6 +138,7 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - **Forcer une mise à jour** (2027-01-02) : lien CurseForge d'une version que la détection ne voit pas → `maj-palma.sh curseforge:NUMÉRO` (projet Palma seulement). Version plus ancienne que la dernière : `.maj-bloquee` retient la mise à jour automatique jusqu'à la publication suivante.
 - **Sauvegardes** : téléchargement par les admins, avec reprise, 2 à la fois au plus. Le fichier contient `server.properties`, donc le mot de passe RCON.
 - **Règles du jeu** : toutes les gamerules lues dans `level.dat` (mods compris). `playersSleepingPercentage` est réglé par `palma_quotidien.js`. La difficulté revient à celle de `docker-compose.yml` au redémarrage.
+- **Nouveau monde** (`monde.sh`, page Monde, 2027-01-02) : le monde est déplacé dans `~/minecraft/monde-avant/` (un seul, hors sauvegardes automatiques), jamais effacé sans demande. Repris dans le neuf : `datapacks/`, `serverconfig/`, règles du jeu (sauf `palmaIle`, `spawnRadius`, `playersSleepingPercentage`). « Revenir » échange les deux. Si le neuf ne démarre pas, l'ancien revient seul (journal : `bot-etat/monde-echec.log`). 15 Go libres au moins. La pré-génération suit son monde.
 - Essais : `node --test minecraft/essais/panel.test.mjs`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 

@@ -8,6 +8,7 @@ export const NOUVEAUTES = [
     { titre: 'Verrouiller le serveur', texte: 'Coche les joueurs qui peuvent entrer pendant un test. Les autres sont expulsés et refusés jusqu\'au déverrouillage.', admin: true },
     { titre: 'Page Crashs', texte: 'Chaque crash avec le mod suspect, et un bouton pour copier le tout dans Claude Code.', admin: true },
     { titre: 'Bot Discord', texte: 'Les salons, les messages envoyés, les alertes et les phrases du bot se règlent dans une page du panel.', admin: true },
+    { titre: 'Nouveau monde', texte: 'Dans la page Monde : repartir de zéro, en gardant l\'ancien monde de côté pour y revenir.', admin: true },
     { titre: 'Règles du jeu', texte: 'Toutes les règles, mods compris, se changent dans une page du panel, sans entrer dans le jeu.', admin: true },
     { titre: 'Forcer une mise à jour', texte: 'Une version CurseForge n\'est pas détectée ? Colle son lien dans Commandes.', admin: true },
     { titre: 'Télécharger une sauvegarde', texte: 'Chaque sauvegarde a son bouton, avec reprise si la connexion coupe.', admin: true },

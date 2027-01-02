@@ -6,5 +6,6 @@ PathExistsGlob=/home/debian/minecraft/bot-demandes/*.redemarrer
 PathExistsGlob=/home/debian/minecraft/bot-demandes/*.maj
 PathExistsGlob=/home/debian/minecraft/bot-demandes/*.arreter
 PathExistsGlob=/home/debian/minecraft/bot-demandes/*.demarrer
+PathExistsGlob=/home/debian/minecraft/bot-demandes/*.monde
 [Install]
 WantedBy=multi-user.target
