@@ -7,18 +7,19 @@
   // Décor du pack : image « PALMA » de la police palma:gui (celle de la table Palma), déjà chez tous les joueurs. 5 rangées de 9 cases, sans case en haut à l'avant-dernière place.
   var DECOR = { text: '\uF801\uE008', font: 'palma:gui', color: 'white' }, RANGEES = 5
   // [colonne, ligne, objet, titre, explication, commande, commande au clic droit]. « @… » : ouvre un autre menu (MENUS plus bas).
+  // Les attentes écrites ici sont celles de config/ftbessentials.snbt et config/palma.json : à changer ensemble.
   var MENU = [
     // Se déplacer
-    [0, 0, 'minecraft:compass', 'Spawn', 'Retourner au point de départ', 'spawn'],
-    [1, 0, 'minecraft:red_bed', 'Mes maisons', 'Y aller, en ajouter ou en supprimer', '@maisons'],
-    [2, 0, 'minecraft:iron_pickaxe', 'Monde minage', 'Y aller, ou en revenir', 'palma mine'],
-    [3, 0, 'minecraft:jungle_sapling', 'Île de Palma', 'Clic gauche : aller sur l\'île\nClic droit : revenir d\'où tu viens', 'palma ile', 'palma retour'],
-    [4, 0, 'minecraft:ender_pearl', 'Téléportation au hasard', 'Partir explorer un endroit inconnu', 'rtp'],
-    [5, 0, 'minecraft:recovery_compass', 'Retour en arrière', 'Revenir où tu étais avant ta mort ou ta téléportation', 'back'],
+    [0, 0, 'minecraft:compass', 'Spawn', 'Retourner au point de départ\nAttente : 10 s', 'spawn'],
+    [1, 0, 'minecraft:red_bed', 'Mes maisons', 'Y aller, en ajouter ou en supprimer\nAttente : 10 s', '@maisons'],
+    [2, 0, 'minecraft:iron_pickaxe', 'Monde minage', 'Y aller, ou en revenir\nAttente : 1 min', 'palma mine'],
+    [3, 0, 'minecraft:jungle_sapling', 'Île de Palma', 'Clic gauche : aller sur l\'île\nClic droit : revenir d\'où tu viens\nAttente : 1 min', 'palma ile', 'palma retour'],
+    [4, 0, 'minecraft:ender_pearl', 'Téléportation au hasard', 'Partir explorer un endroit inconnu\nAttente : 20 min', 'rtp'],
+    [5, 0, 'minecraft:recovery_compass', 'Retour en arrière', 'Revenir où tu étais avant ta mort ou ta téléportation\nAttente : 30 s', 'back'],
     [8, 0, 'minecraft:command_block', 'Mode admin', 'Spectateur et invisible\nLe menu montre alors les commandes des admins', 'admin'],
     // Les autres joueurs
-    [0, 1, 'minecraft:player_head', 'Rejoindre un joueur', 'Lui demander de te téléporter sur lui', '@tpa'],
-    [1, 1, 'minecraft:lead', 'Inviter un joueur', 'Lui demander de venir sur toi', '@tpahere'],
+    [0, 1, 'minecraft:player_head', 'Rejoindre un joueur', 'Lui demander de te téléporter sur lui\nAttente : 10 s', '@tpa'],
+    [1, 1, 'minecraft:lead', 'Inviter un joueur', 'Lui demander de venir sur toi\nAttente : 10 s', '@tpahere'],
     [2, 1, 'minecraft:spyglass', 'Joueurs', 'Qui est là', 'palma joueurs'],
     [3, 1, 'minecraft:paper', 'Message privé', 'Choisir un joueur, puis écrire', '@msg'],
     [4, 1, 'minecraft:name_tag', 'Discord', 'Le lien du Discord', 'palma discord'],

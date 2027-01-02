@@ -35,6 +35,8 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
   regler utilitarian-server.toml 's/^(despawnWhenHoldingItems =) true/\1 false/' '^despawnWhenHoldingItems = false' # sinon l'équipement des monstres qui disparaissent tombe au sol
   regler ftbchunks-world.snbt 's/(party_limit_mode:) "[a-z]+"/\1 "sum"/; s/(force_load_mode:) "[a-z]+"/\1 "always"/' 'force_load_mode: "always"'
   regler ftbessentials.snbt '/^\t\thome: \{/,/^\t\t\}/ s/^(\t+max:) [0-9]+$/\1 2/' '^\s+max: 2$'
+  # Téléportation au hasard : 20 min d'attente (demande de Lusty, 2027-01-02), 10 dans le pack. Écrit aussi dans le menu (palma_menu.js).
+  regler ftbessentials.snbt '/^\t\trtp: \{/,/^\t\t\}/ s/^(\t+cooldown:) [0-9]+$/\1 1200/' '^\s+cooldown: 1200$'
   regler sophisticatedbackpacks-server.toml 's/(tooManyBackpacksSlowness =) true/\1 false/' 'tooManyBackpacksSlowness = false'
 }
 
