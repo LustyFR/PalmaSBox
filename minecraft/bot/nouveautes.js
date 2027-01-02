@@ -2,6 +2,10 @@
 // À compléter à chaque changement du panel : la plus récente en premier, un id jamais réutilisé. admin: true = montré aux admins seulement.
 import fs from 'node:fs/promises';
 export const NOUVEAUTES = [
+  { id: '2027-01-02-icones', date: '2027-01-02', points: [
+    { titre: 'Icônes et couleurs', texte: 'Chaque page a sa couleur, et les titres comme les boutons ont leur icône.' },
+    { titre: 'Performances par monde', texte: 'Le signe vert, orange ou rouge est de retour devant chaque monde.', admin: true },
+  ] },
   { id: '2027-01-02-menu', date: '2027-01-02', points: [
     { titre: 'Menu en jeu', texte: 'Appuie sur Maj + F dans le jeu, ou tape /palma, dès son prochain redémarrage : toutes les commandes se lancent d\'un clic.' },
     { titre: 'Passer la nuit', texte: 'En jeu, un vote Oui ou Non remplace le lit. Il se lance depuis /palma ou avec /votejour.' },
