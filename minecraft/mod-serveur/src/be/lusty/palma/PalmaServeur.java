@@ -41,6 +41,7 @@ public class PalmaServeur {
             e.getDispatcher().register(Commands.literal("admin").requires(s -> s.getPlayer() != null && operateur(s.getPlayer())).executes(PalmaServeur::basculer)));
         Tchat.preparer();
         Jour.preparer();
+        Menus.preparer();
         // Avant d'entrer dans le monde : sinon les autres le voient un instant à sa reconnexion
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && garde(j).contains(CLE)) ADMINS.add(j.getUUID()); });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) arrivee(j); });
