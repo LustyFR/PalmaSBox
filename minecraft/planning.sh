@@ -54,8 +54,8 @@ case "$1" in
     [ "$(docker inspect -f '{{.State.Running}}' mc 2>/dev/null)" = false ] && { echo "Serveur fermé exprès : pas de redémarrage."; exit 0; }
     exec 9>/run/maj-palma.lock; flock -n 9 || { echo "Mise à jour du pack en cours : pas de redémarrage."; exit 0; }
     if r "list" | grep -q "There are 0 of"; then dire "Redémarrage."; else
-    dire "Redémarrage quotidien dans 5 minutes."; sleep 240
-    dire "Redémarrage quotidien dans 1 minute !"; sleep 50
+    dire "Redémarrage dans 5 minutes."; sleep 240
+    dire "Redémarrage dans 1 minute !"; sleep 50
     dire "Redémarrage dans 10 secondes !"; sleep 10; fi
     (icone)
     # Recrée le conteneur pour prendre en compte .env et docker-compose.yml (ex. ADMINS)
