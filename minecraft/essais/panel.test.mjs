@@ -1,7 +1,7 @@
 // node --test minecraft/essais/panel.test.mjs   (sans serveur Minecraft, sans Discord)
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
-import { Systeme, regrouper } from '../bot/systeme.js'; import { Chunky } from '../bot/chunky.js'; import { Historique } from '../bot/historique.js'; import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
+import { Systeme, regrouper, derniereMesure } from '../bot/systeme.js'; import { Chunky } from '../bot/chunky.js'; import { Historique } from '../bot/historique.js'; import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
 const dossier = () => fs.mkdtemp(path.join(os.tmpdir(), 'palma-'));
 const RAPPORT = `---- Minecraft Crash Report ----
 // Oops
@@ -104,4 +104,7 @@ test('noms des objets : français, repli lisible, recherche sans accents, créat
   assert.equal(n.nomObjet('minecraft:chicken'), 'Poulet cru'); assert.equal(n.nomCreature('minecraft:chicken'), 'Poule'); assert.equal(n.nomObjet('constructor'), 'Constructor');
   assert.deepEqual(n.chercherObjets('EPEE').map(x => x.id), ['minecraft:iron_sword', 'a:sword_rack']); assert.equal(n.chercherObjets('e').length, 0); assert.equal(n.chercherObjets('iron_sw')[0].id, 'minecraft:iron_sword');
   const r = n.nomsDesStats({ 'minecraft:custom': { 'minecraft:jump': 1 }, 'minecraft:killed': { 'minecraft:chicken': 2 }, 'minecraft:used': { 'minecraft:chicken': 1 } }); assert.deepEqual(r, { 'minecraft:killed': { 'minecraft:chicken': 'Poule' }, 'minecraft:used': { 'minecraft:chicken': 'Poulet cru' } });
+});
+test('dernière mesure : garde le processeur connu après un redémarrage du bot', () => {
+  const n = Date.now(); assert.equal(derniereMesure([{ t: n - 6e5, cpu: 28, java: 40 }, { t: n, cpu: null, java: 41, ms: 5 }]).cpu, 28); assert.equal(derniereMesure([{ t: n, cpu: null, java: 41 }]).cpu, null); assert.equal(derniereMesure([{ t: n - 9e6, cpu: 28 }]), null);
 });

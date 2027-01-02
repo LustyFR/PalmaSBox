@@ -889,7 +889,7 @@ const veille = new Veille({
   redemarrer: async texte => { await historique.noter('Veille', 'Automatique', 'Redémarrage : mémoire presque pleine'); direSurDiscord(texte, 0xe67e22, 'commandes'); const r = await demanderAuVps('redemarrer'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes'); },
 });
 await veille.charger();
-const systeme = new Systeme();
+const systeme = new Systeme(); await systeme.mesurer(); // point de départ : sans lui, pas de processeur à la première mesure
 await chargerNoms();
 historique.systeme = async () => { const j = await veille.lireJava().catch(() => null); return { ...await systeme.mesurer(), java: j == null ? null : Math.round(j * 100) }; };
 const appliquerReglages = () => { Object.assign(REGLES, { tps: reglages.alertes.tps, mesures: reglages.alertes.minutes, lag: reglages.actif('lag') }); choisirPhrases(reglages.d.phrases); };
