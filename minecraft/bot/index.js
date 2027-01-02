@@ -1,5 +1,5 @@
 // Bot Discord du serveur Minecraft : chat dans les deux sens, commandes, statut épinglé.
-import { Client, GatewayIntentBits, Events, SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, MessageFlags, ActivityType, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { Client, GatewayIntentBits, Events, SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, MessageFlags, ActivityType, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import net from 'node:net';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -7,11 +7,12 @@ import { Historique } from './historique.js';
 import { demarrerPanel } from './panel.js';
 import { nettoyerObjets } from './objets.js';
 import { Monde } from './joueurs.js';
-import { fete, phraseSuivante } from './statuts.js';
+import { fete, phraseSuivante, choisirPhrases, PHRASES } from './statuts.js';
+import { Reglages } from './reglages.js';
 import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
-import { Veille } from './veille.js';
+import { Veille, REGLES } from './veille.js';
 import { Crashs } from './crashs.js';
 import { Verrou } from './verrou.js';
 import { Nouveautes } from './nouveautes.js';
@@ -21,6 +22,8 @@ import { menage } from './menage.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
 
 const { DISCORD_TOKEN, DISCORD_SALON, RCON_HOST = 'mc', RCON_PORT = '25575', RCON_PASSWORD, ADRESSE = 'palma.gldigital.be', DISCORD_SALON_ANNONCE, DISCORD_SALON_SUCCES, DISCORD_SALON_COMMANDES } = process.env;
+const reglages = new Reglages({ salons: { discussion: DISCORD_SALON, annonce: DISCORD_SALON_ANNONCE, succes: DISCORD_SALON_SUCCES, commandes: DISCORD_SALON_COMMANDES, changelog: '1585137481807044679' } }); // page « Bot Discord » du panel
+await reglages.charger();
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 // La police de Minecraft n'affiche pas les emojis (carrés vides) : on les retire des messages envoyés en jeu.
@@ -139,7 +142,7 @@ const PHRASES_AUTRE = ['{n} est mort. Personne ne sait vraiment comment. 🤷', 
 const PALIERS = { 1: 'Première mort pour {n}, bienvenue au club. 🎉', 10: '10 morts pour {n} ! Le respawn le connaît par cœur.', 25: '25 morts pour {n}. On commence à se poser des questions.', 50: '50 morts pour {n} ! Médaille d\'or du respawn. 🥇', 100: '100 morts pour {n}. Légendaire. 👑' };
 // Arrivées et départs : « + Pseudo » en vert, « − Pseudo » en rouge (émojis de l'application, créés au premier démarrage)
 const SIGNES = { arrivee: '**+**', depart: '**−**' };
-const direPresence = (signe, nom) => poster('discussion', () => ({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**${fete() ? ` ${fete().signe}` : ''}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }));
+const direPresence = (signe, nom) => reglages.actif('arrivees') && poster('discussion', () => ({ content: `${SIGNES[signe]} **${nom.replace(/_/g, '\\_')}**${fete() ? ` ${fete().signe}` : ''}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications }));
 async function chargerSignes(application) {
   const la = await application.emojis.fetch();
   for (const nom of Object.keys(SIGNES)) SIGNES[nom] = String(la.find(e => e.name === nom) ?? await application.emojis.create({ name: nom, attachment: `${import.meta.dirname}/public/${nom}.png` }));
@@ -168,6 +171,7 @@ async function causeDeMort(nom) {
 }
 
 async function annoncerMort(nom, total) {
+  if (!reglages.actif('morts')) return;
   await pause(1500); // laisse le temps au message de mort d'arriver dans le journal
   const cause = await causeDeMort(nom) ?? '';
   const joueurs = [...mortsConnues.keys()].filter(x => x !== nom);
@@ -377,13 +381,19 @@ async function majStatut(client) {
   await historique.mesurer(etat);
   await veille.tour(etat).catch(e => console.log('Veille :', e.message));
   for (const x of await crashs.nouveaux().catch(e => { console.log('Crashs :', e.message); return []; }))
-    direSurDiscord(`💥 **Crash : ${x.description}**\n${x.suspects.length ? `Mod suspect : **${x.suspects[0].nom}** ${x.suspects[0].version ?? ''}` : 'Aucun mod désigné.'}${x.fois > 1 ? `\nDéjà vu ${x.fois} fois.` : ''}\nDétail à copier : https://${ADRESSE}/#crashs`, 0xed4245, 'commandes');
-  if (DISCORD_SALON_ANNONCE) await majInfos(client, etat).catch(e => console.log('Infos :', e.message));
+    if (reglages.actif('crashs')) direSurDiscord(`💥 **Crash : ${x.description}**\n${x.suspects.length ? `Mod suspect : **${x.suspects[0].nom}** ${x.suspects[0].version ?? ''}` : 'Aucun mod désigné.'}${x.fois > 1 ? `\nDéjà vu ${x.fois} fois.` : ''}\nDétail à copier : https://${ADRESSE}/#crashs`, 0xed4245, 'commandes');
+  if (reglages.salon('annonce')) await majInfos(client, etat).catch(e => console.log('Infos :', e.message));
 }
 
 // ---------- Fiche du serveur, dans le salon d'annonces : un seul message, modifié chaque minute ----------
 const INFOS = '/etat/infos.json';
+async function retirerFiche(client) { // fiche coupée, ou salon changé : pas de vieille fiche figée
+  const j = await fichierJson(INFOS, null); if (!j) return;
+  try { await (await client.channels.fetch(j.salon)).messages.delete(j.messageId); } catch (e) { if (![10003, 10008].includes(e.code)) throw e; }
+  await fs.rm(INFOS, { force: true });
+}
 async function majInfos(client, e) {
+  if (!reglages.actif('fiche')) return retirerFiche(client);
   const v = await lireVersions(), demarre = historique.chercher({ types: ['serveur'], texte: 'démarré', nombre: 1 })[0]?.t;
   const pseudos = e.joueurs.map(j => j.replace(/_/g, '\\_')).join(', '), quand = demarre ? ` <t:${Math.floor(demarre / 1000)}:R>` : '';
   const f = fete();
@@ -399,8 +409,8 @@ async function majInfos(client, e) {
     .setFooter({ text: 'Redémarrage chaque nuit à 5 h' }).setTimestamp();
   const contenu = { embeds: [embed], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ouvrir le panel').setURL(`https://${ADRESSE}`),
     new ButtonBuilder().setCustomId('alerte:menu').setStyle(ButtonStyle.Secondary).setLabel('Préviens-moi').setEmoji('🔔'))] };
-  const salon = await client.channels.fetch(DISCORD_SALON_ANNONCE);
-  let id = null; try { const j = JSON.parse(await fs.readFile(INFOS, 'utf8')); if (j.salon === salon.id) id = j.messageId; } catch {}
+  const salon = await client.channels.fetch(reglages.salon('annonce'));
+  let id = null; try { const j = JSON.parse(await fs.readFile(INFOS, 'utf8')); if (j.salon === salon.id) id = j.messageId; else await retirerFiche(client); } catch {}
   if (id) { try { await salon.messages.edit(id, contenu); return; } catch (x) { if (x.code !== 10008) throw x; } } // 10008 = message supprimé : on le recrée
   const msg = await salon.send(contenu);
   await fs.writeFile(INFOS, JSON.stringify({ salon: salon.id, messageId: msg.id }));
@@ -413,7 +423,7 @@ function embedsAide() {
   const f = fete();
   return [
     new EmbedBuilder().setColor(f?.couleur ?? 0x57f287).setThumbnail(f ? `https://${ADRESSE}/logo-${f.code}.png` : null).setTitle('📖 Sur Discord')
-      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/previens-moi` · un message privé quand un ami arrive en jeu\n\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${DISCORD_SALON}>. Annonces : <#${DISCORD_SALON_ANNONCE}>. Succès et quêtes : <#${DISCORD_SALON_SUCCES}>.`),
+      .setDescription('`/panel` · site du serveur : ton profil, quêtes, classements\n`/statut` · état du serveur, joueurs et performances\n`/joueurs` · qui est connecté\n`/stats` · classement, ou statistiques détaillées d\'un joueur\n`/meteo` · météo et heure en jeu\n`/chunky` · avancement de la pré-génération de la carte\n`/previens-moi` · un message privé quand un ami arrive en jeu\n\n💬 Les commandes marchent seulement dans ce salon.' + `\nPour parler avec les joueurs en jeu : <#${reglages.salon('discussion')}>. Annonces : <#${reglages.salon('annonce')}>. Succès et quêtes : <#${reglages.salon('succes')}>.`),
     new EmbedBuilder().setColor(0x4cc3d9).setTitle('🎮 En jeu')
       .addFields(
         { name: 'Au quotidien', value: '`/afk` · se mettre absent (automatique après 10 min sans rien faire)\n`/voteredemarrage` · redémarrer le serveur, si tous les joueurs sont d\'accord\n`[item]` dans le chat · montre l\'objet que tu tiens en main' },
@@ -491,7 +501,7 @@ function noteAction(i) {
     case 'redemarrer': return 'Redémarrage demandé';
     case 'arreter': return 'Arrêt du serveur demandé';
     case 'demarrer': return 'Démarrage du serveur demandé';
-    case 'maj': return `Mise à jour du modpack demandée (CurseForge)`;
+    case 'maj': return i.options.getString('fichier') ? `Version forcée du modpack demandée (fichier CurseForge ${i.options.getString('fichier')})` : 'Mise à jour du modpack demandée (CurseForge)';
     case 'commande': return `/${o('texte').replace(/^\//, '')}`;
     case 'annonce': return `Annonce : ${o('texte')}`;
     case 'whitelist': { const s = i.options.getSubcommand(); return s === 'liste' ? null : `Liste blanche : ${o('pseudo')} ${s === 'ajouter' ? 'ajouté' : 'retiré'}`; }
@@ -564,7 +574,8 @@ async function executer(i) {
 
     case 'maj': {
       const id = randomUUID(); // écrit puis renommé : le VPS ne lit jamais un fichier à moitié écrit
-      await fs.writeFile(`/demandes/${id}.tmp`, 'curseforge\n');
+      const fichier = i.options.getString('fichier'); // numéro CurseForge contrôlé par le panel (« Forcer une version »)
+      await fs.writeFile(`/demandes/${id}.tmp`, fichier ? `curseforge:${fichier}\n` : 'curseforge\n');
       await fs.rename(`/demandes/${id}.tmp`, `/demandes/${id}.maj`);
       console.log(`Mise à jour demandée par ${i.user.username}`);
       return i.reply('🔄 Mise à jour lancée. Les étapes s\'affichent dans le salon du bot.');
@@ -774,6 +785,25 @@ async function executer(i) {
   }
 }
 
+// ---------- Réglages du bot, depuis le panel ----------
+const salonsPossibles = () => { // salons texte où le bot peut lire et écrire
+  const g = salonDiscord?.guild, droits = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory]; if (!g?.members.me) return [];
+  return [...g.channels.cache.values()].filter(c => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(c.type) && c.permissionsFor(g.members.me)?.has(droits))
+    .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition).map(c => ({ id: c.id, nom: c.name, categorie: c.parent?.name ?? null }));
+};
+const botDiscord = { lire: () => ({ ...reglages.lire(), connecte: !!salonDiscord && !!clientDiscord?.isReady(), nom: clientDiscord?.user.username ?? null, choix: salonsPossibles(), origine: PHRASES }) };
+async function chargerSalons(c) {
+  const d = await c.channels.fetch(reglages.salon('discussion')); salons.discussion = d;
+  for (const k of ['annonce', 'succes', 'commandes']) { const id = reglages.salon(k); salons[k] = id ? await c.channels.fetch(id).catch(e => { console.log(`Salon ${k} :`, e.message); return undefined; }) : undefined; }
+  return d;
+}
+async function changerReglages(o) {
+  if (!salonDiscord) throw Object.assign(new Error('Le bot n\'est pas connecté à Discord.'), { code: 409 });
+  const change = await reglages.changer(o, salonsPossibles().map(x => x.id)); appliquerReglages();
+  if (change.length) { salonDiscord = await chargerSalons(clientDiscord); await majAide(salons.commandes ?? salonDiscord).catch(e => console.log('Guide :', e.message)); }
+  return 'Réglages du bot Discord enregistrés';
+}
+
 // ---------- Panel web ----------
 // Le panel lance les mêmes commandes que Discord : il imite une commande et récupère le texte de la réponse.
 async function agir(commandName, options, admin) {
@@ -794,6 +824,9 @@ async function agir(commandName, options, admin) {
     const t = await nettoyerObjets(rcon);
     await historique.noter(admin.nom, 'Panel', 'Nettoyage des objets au sol lancé');
     return t;
+  }
+  if (commandName === 'reglages-bot') {
+    const t = await changerReglages(options); await historique.noter(admin.nom, 'Panel', t); return `${t}.`;
   }
   if (commandName === 'verrou-action') {
     const avant = verrou.lire(); let t;
@@ -827,10 +860,12 @@ const lireVersions = async () => Object.fromEntries((await fs.readFile('/etat/ve
 const historique = new Historique(), monde = new Monde(), chunky = new Chunky({ rcon, joueurs: () => enLignePrecedent?.size ?? 0 });
 await chunky.charger();
 const veille = new Veille({
-  alerter: (texte, urgent) => poster('commandes', () => ({ content: urgent && ADMINS.length ? ADMINS.map(id => `<@${id}>`).join(' ') : undefined, embeds: [new EmbedBuilder().setColor(urgent ? 0xed4245 : 0x57f287).setDescription(texte)], allowedMentions: { users: urgent ? [...ADMINS] : [] } })),
+  alerter: (texte, urgent) => poster('commandes', () => ({ content: urgent && reglages.alertes.mention && ADMINS.length ? ADMINS.map(id => `<@${id}>`).join(' ') : undefined, embeds: [new EmbedBuilder().setColor(urgent ? 0xed4245 : 0x57f287).setDescription(texte)], allowedMentions: { users: urgent ? [...ADMINS] : [] } })),
   redemarrer: async texte => { await historique.noter('Veille', 'Automatique', 'Redémarrage : mémoire presque pleine'); direSurDiscord(texte, 0xe67e22, 'commandes'); const r = await demanderAuVps('redemarrer'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes'); },
 });
 await veille.charger();
+const appliquerReglages = () => { Object.assign(REGLES, { tps: reglages.alertes.tps, mesures: reglages.alertes.minutes, lag: reglages.actif('lag') }); choisirPhrases(reglages.d.phrases); };
+appliquerReglages();
 const crashs = new Crashs(), verrou = new Verrou({ rcon }), nouveautes = new Nouveautes();
 await verrou.charger(); await nouveautes.charger(); await crashs.nouveaux().catch(() => {});
 // Pseudo Minecraft lié à un compte Discord (panel, « Mon profil »), ou null
@@ -845,7 +880,7 @@ async function tourChunky() {
 setInterval(tourChunky, 30000);
 setInterval(() => serveurVide(rcon).catch(e => console.log('Serveur vide :', e.message)), 30000); // jour permanent et habitants protégés quand personne ne joue
 // Joueurs absents : /afk ou 10 min sans rien faire (palma_quotidien.js). Sans notification, comme les arrivées.
-historique.surAbsent = e => { poster('discussion', () => ({ content: `${e.texte === 'oui' ? '💤' : '👋'} **${e.joueur.replace(/_/g, '\\_')}** est ${e.texte === 'oui' ? 'AFK' : 'de retour'}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications })); };
+historique.surAbsent = e => { if (reglages.actif('absences')) poster('discussion', () => ({ content: `${e.texte === 'oui' ? '💤' : '👋'} **${e.joueur.replace(/_/g, '\\_')}** est ${e.texte === 'oui' ? 'AFK' : 'de retour'}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications })); };
 // Vote accepté en jeu (palma_quotidien.js)
 let voteEnCours = false;
 historique.surVote = async e => {
@@ -862,6 +897,7 @@ historique.completer = async e => {
 };
 // Quêtes finies : annoncées sur Discord (en jeu, le pack le fait lui-même depuis la 0.12.0). Plusieurs d'un coup pour une équipe = un seul message.
 historique.surQuetes = async l => {
+  if (!reglages.actif('quetes')) return;
   for (const groupe of Object.values(Object.groupBy(l, e => e.eq))) {
     const qui = groupe[0].joueurs.join(' et ') || groupe[0].equipe || 'Un joueur', faites = historique.liste.filter(e => e.type === 'quete' && e.eq === groupe[0].eq).length, total = (await monde.quetes()).total;
     const verbe = `${groupe[0].joueurs.length > 1 ? 'ont' : 'a'} terminé ${groupe.length > 1 ? `${groupe.length} quêtes` : 'la quête'}`, titres = groupe.map(e => `« ${e.texte} »`).join(', ');
@@ -870,6 +906,7 @@ historique.surQuetes = async l => {
 };
 // Succès du jeu : plusieurs d'un coup pour un joueur = un seul message
 historique.surProgres = l => {
+  if (!reglages.actif('succes')) return;
   for (const [nom, g] of Object.entries(Object.groupBy(l, e => e.joueur)))
     direSurDiscord(`🏆 **${nom}** a obtenu ${g.length > 1 ? `${g.length} succès` : 'le succès'} **${g.map(e => `« ${e.texte} »`).join(', ')}**`.slice(0, 4000), 0xf3c456, 'succes');
 };
@@ -879,7 +916,7 @@ await quetesDuMonde();
 setInterval(quetesDuMonde, 600000); // filet de sécurité si une ligne du journal a été manquée
 setInterval(() => historique.suivre(), 3000);
 // Une panne du panel ne doit pas arrêter le bot. L'identifiant de l'application est la première partie du jeton du bot.
-await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky, crashs, verrou, nouveautes,
+await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky, crashs, verrou, nouveautes, botDiscord, rcon,
   estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
   prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
   .catch(e => console.log('Panel non démarré :', e.message));
@@ -898,22 +935,19 @@ if (!DISCORD_TOKEN) {
 
   client.once(Events.ClientReady, async c => {
     console.log(`Connecté en tant que ${c.user.tag}`);
-    const salon = await c.channels.fetch(DISCORD_SALON);
+    const salon = await chargerSalons(c);
     await chargerSignes(c.application).catch(e => console.log('Signes :', e.message));
-    salons.discussion = salon;
-    for (const [k, id] of Object.entries({ annonce: DISCORD_SALON_ANNONCE, succes: DISCORD_SALON_SUCCES, commandes: DISCORD_SALON_COMMANDES }))
-      if (id) salons[k] = await c.channels.fetch(id).catch(e => { console.log(`Salon ${k} :`, e.message); return undefined; });
     clientDiscord = c; salonDiscord = salon; // en dernier : les messages attendent que tous les salons soient connus
     for (const [ou, contenu] of enAttente.splice(0)) poster(ou, contenu);
     await salon.guild.commands.set(commandes.map(x => x.toJSON()));
     console.log(`Commandes enregistrées sur ${salon.guild.name}`);
     await majAide(salons.commandes ?? salon).catch(e => console.log('Guide :', e.message));
     // Ménage (menage.js) : peu après chaque message du bot dans ces deux salons, et toutes les heures. Jamais dans « discussion » ni « succès ».
-    const aNettoyer = ['commandes', 'annonce'].filter(k => salons[k] && salons[k].id !== salon.id && salons[k].id !== salons.succes?.id);
+    const aNettoyer = () => ['commandes', 'annonce'].filter(k => salons[k] && salons[k].id !== salons.discussion.id && salons[k].id !== salons.succes?.id); // relu à chaque fois : les salons se changent dans le panel
     let menageEnCours = Promise.resolve(), minuteur = null;
-    const nettoyer = () => { menageEnCours = menageEnCours.then(async () => { for (const k of aNettoyer) await menage(salons[k], c.user.id, k === 'commandes').catch(e => console.log('Ménage :', e.message)); }); };
+    const nettoyer = () => { menageEnCours = menageEnCours.then(async () => { for (const k of aNettoyer()) await menage(salons[k], c.user.id, k === 'commandes').catch(e => console.log('Ménage :', e.message)); }); };
     nettoyer(); setInterval(nettoyer, 3600000);
-    client.on(Events.MessageCreate, m => { if (m.author.id === c.user.id && aNettoyer.some(k => salons[k].id === m.channelId)) { clearTimeout(minuteur); minuteur = setTimeout(nettoyer, 5000); } });
+    client.on(Events.MessageCreate, m => { if (m.author.id === c.user.id && aNettoyer().some(k => salons[k].id === m.channelId)) { clearTimeout(minuteur); minuteur = setTimeout(nettoyer, 5000); } });
     // Bio du bot. Un texte écrit à la main sur le portail Discord est laissé tel quel.
     const BIO = `🌴 Le bot du serveur Minecraft Palma.\n\n🎮 Serveur : ${ADRESSE}\n🖥️ Panel : https://${ADRESSE}`, bio = (await c.application.fetch()).description ?? '';
     if (bio !== BIO && (!bio || bio.startsWith('Le bot du serveur Minecraft Palma.\n\nServeur : '))) await c.application.edit({ description: BIO }).then(() => console.log('Bio mise à jour'), x => console.log('Bio :', x.message));
@@ -938,7 +972,7 @@ if (!DISCORD_TOKEN) {
 
   // Discord -> jeu
   client.on(Events.MessageCreate, async m => {
-    if (m.channelId !== DISCORD_SALON || m.author.bot || m.webhookId) return;
+    if (m.channelId !== reglages.salon('discussion') || m.author.bot || m.webhookId || !reglages.actif('discordVersJeu')) return;
     let texte = m.cleanContent.replace(/\s+/g, ' ').trim();
     if (m.attachments.size) texte += (texte ? ' ' : '') + '[pièce jointe]';
     if (!texte) return;
@@ -956,7 +990,8 @@ if (!DISCORD_TOKEN) {
     const formulaire = i.isModalSubmit() && i.customId.startsWith('form:');
     if (!i.isChatInputCommand() && !formulaire) return;
     try {
-      if (DISCORD_SALON_COMMANDES && i.channelId !== DISCORD_SALON_COMMANDES) return await i.reply({ content: `Les commandes s'utilisent dans <#${DISCORD_SALON_COMMANDES}>.`, flags: MessageFlags.Ephemeral });
+      const ici = reglages.salon('commandes');
+      if (ici && i.channelId !== ici) return await i.reply({ content: `Les commandes s'utilisent dans <#${ici}>.`, flags: MessageFlags.Ephemeral });
       if (formulaire) await executer(lire(i));
       else if (!FORMULAIRES[i.commandName]) await executer(i);
       else if (RESERVEES.includes(i.commandName) && !estAdmin(i)) await i.reply(REFUS);

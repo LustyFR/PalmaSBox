@@ -9,3 +9,11 @@ Demandé par Lusty le 2027-01-02, avec deux précisions de sa part : copie des c
 - **Objets au sol** : 10 s, automatique et à la demande. Actif au redémarrage du jeu.
 - **Nouveautés** : pop-up une fois par compte, points d'admin cachés aux joueurs.
 - **Approches du verrou** : expulsion par le bot (retenu : rien à redémarrer, liste blanche intacte) ; vider la liste blanche puis la refaire (écarté : perte possible, remise par le conteneur au démarrage) ; script dans le jeu (écarté : redémarrage nécessaire). Limite acceptée : un refusé peut apparaître environ 2 s.
+
+Ajouts demandés le même jour :
+
+- **Bot Discord** : salons, messages, alertes et phrases réglés dans le panel.
+- **Forcer une mise à jour** : lien d'une version CurseForge non détectée.
+- **Sauvegardes** : téléchargement depuis le panel.
+- **Règles du jeu** : toutes les gamerules, mods compris.
+- **Mise en ligne** : en une seule fois, à la demande de Lusty.

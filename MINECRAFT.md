@@ -134,6 +134,10 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - **Verrouiller** (`bot/verrou.js`, 2027-01-02) : l'admin coche les joueurs qui peuvent entrer, les autres sont expulsés par la boucle de 2 s du bot. Liste blanche intacte, état dans `bot-etat/verrou.json`. Bot arrêté = verrou sans effet jusqu'à son retour.
 - **Crashs** (`bot/crashs.js`, 2027-01-02) : rapports de `data/crash-reports` et arrêts anormaux gardés par `discord-notif.sh` dans `bot-etat/arrets/` (version du pack et fin du journal, 30 au plus). Mod suspect = premier mod dans la cause profonde. Bouton « Copier pour Claude Code ». Alerte dans « commandes ».
 - **Nouveautés** (`bot/nouveautes.js`) : pop-up montré une fois par compte. **Ajouter une entrée en haut de la liste à chaque changement du panel**, avec `admin: true` pour ce que les joueurs ne doivent pas voir.
+- **Bot Discord** (`bot/reglages.js`, 2027-01-02) : salons, messages actifs, alerte de lenteur et phrases de statut. Gardés dans `bot-etat/reglages-bot.json`, lus aussi par `discord.sh`. Sans ce fichier : salons de `docker-compose.yml`, tous les messages.
+- **Forcer une mise à jour** (2027-01-02) : lien CurseForge d'une version que la détection ne voit pas → `maj-palma.sh curseforge:NUMÉRO` (projet Palma seulement). Version plus ancienne que la dernière : `.maj-bloquee` retient la mise à jour automatique jusqu'à la publication suivante.
+- **Sauvegardes** : téléchargement par les admins, avec reprise, 2 à la fois au plus. Le fichier contient `server.properties`, donc le mot de passe RCON.
+- **Règles du jeu** : toutes les gamerules lues dans `level.dat` (mods compris). `playersSleepingPercentage` est réglé par `palma_quotidien.js`. La difficulté revient à celle de `docker-compose.yml` au redémarrage.
 - Essais : `node --test minecraft/essais/panel.test.mjs`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 

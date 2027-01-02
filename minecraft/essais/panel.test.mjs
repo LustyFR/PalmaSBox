@@ -1,7 +1,7 @@
 // node --test minecraft/essais/panel.test.mjs   (sans serveur Minecraft, sans Discord)
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
-import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { nettoyerObjets } from '../bot/objets.js';
+import { Crashs, lireRapport } from '../bot/crashs.js'; import { Verrou } from '../bot/verrou.js'; import { Nouveautes, NOUVEAUTES } from '../bot/nouveautes.js'; import { Reglages } from '../bot/reglages.js'; import { nettoyerObjets } from '../bot/objets.js';
 const dossier = () => fs.mkdtemp(path.join(os.tmpdir(), 'palma-'));
 const RAPPORT = `---- Minecraft Crash Report ----
 // Oops
@@ -67,4 +67,12 @@ test('nouveautés : une fois par compte, points d\'admin cachés aux joueurs', a
 });
 test('objets au sol : délai donné par le jeu, 60 s avec l\'ancien script', async () => {
   assert.match(await nettoyerObjets(async () => '[Objets] lance 12 10'), /dans 10 s.*: 12\./); assert.match(await nettoyerObjets(async () => '[Objets] lance 12'), /dans 60 s/);
+});
+test('réglages du bot : contrôlés, gardés, salons d\'origine par défaut', async () => {
+  const etat = await dossier(), base = { discussion: '100000000000000001', annonce: '100000000000000002' }, r = new Reglages({ etat, salons: base }), ok = { alertes: { tps: 15, minutes: 5, mention: false } };
+  assert.equal(r.salon('annonce'), base.annonce); assert.equal(r.actif('morts'), true);
+  await assert.rejects(r.changer({ ...ok, salons: { annonce: '999999999999999999' } }, []), /ne peut pas écrire/); await assert.rejects(r.changer({ alertes: { tps: 40, minutes: 3 } }, []), /TPS/);
+  assert.deepEqual(await r.changer({ ...ok, salons: { discussion: base.discussion, annonce: '100000000000000003' }, messages: { morts: false }, phrases: [' Une  phrase ', ''] }, ['100000000000000003']), ['annonce']);
+  const s = new Reglages({ etat, salons: base }); await s.charger();
+  assert.equal(s.salon('annonce'), '100000000000000003'); assert.equal(s.actif('morts'), false); assert.equal(s.actif('crashs'), true); assert.deepEqual(s.d.phrases, ['Une phrase']); assert.deepEqual(s.alertes, { tps: 15, minutes: 5, mention: false });
 });

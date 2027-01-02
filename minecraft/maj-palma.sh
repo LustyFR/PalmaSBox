@@ -1,6 +1,6 @@
 #!/bin/bash
 # Met à jour le serveur Palma (mods, config, kubejs et NeoForge) depuis CurseForge. Lancé par /maj sur Discord ou le panel (bot-demandes.sh).
-# Usage : sudo ./maj-palma.sh curseforge   (secours, à la main seulement : un lien https vers le zip serveur)      ESSAI=1 : télécharge et contrôle seulement, sans toucher au serveur.
+# Usage : sudo ./maj-palma.sh curseforge[:NUMÉRO]   NUMÉRO = fichier CurseForge précis, installé même s'il est plus ancien ou déjà en place (panel, « Forcer une version »)   (secours, à la main seulement : un lien https vers le zip serveur)      ESSAI=1 : télécharge et contrôle seulement, sans toucher au serveur.
 # Étapes : télécharger et contrôler → prévenir → sauvegarder → fermer → remplacer → relancer. Si le serveur ne redémarre pas, retour à la version d'avant.
 set -u   # pas de pipefail : « tar | grep -q » échouerait à tort
 BASE="${BASE:-/home/debian/minecraft}"; cd "$BASE" || exit 1   # BASE, T et VERROU : seulement pour les tests
@@ -29,6 +29,8 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
   local f
   regler() { f="data/config/$1"; if [ -f "$f" ]; then sed -i -E "$2" "$f"; grep -qE "$3" "$f" || echo "⚠️ Réglage à vérifier : \`$1\`"; else echo "⚠️ Réglage à vérifier : \`$1\` (absent)"; fi; }
   regler simplebackups-common.toml '0,/^enabled = true/s//enabled = false/' '^enabled = false'
+  # Le pack livre ce fichier sans cette ligne (le mod complète au démarrage, à true) : on l'ajoute avant de la régler.
+  f=data/config/progressivestages/progressivestages.toml; [ -f "$f" ] && ! grep -q 'show_creative_bypass_popup = ' "$f" && sed -i -E 's/^\[enforcement\]/&\nshow_creative_bypass_popup = true/' "$f"
   regler progressivestages/progressivestages.toml 's/^([[:space:]]*show_creative_bypass_popup = )true/\1false/' 'show_creative_bypass_popup = false' # avertissement à chaque passage en créatif
   regler utilitarian-server.toml 's/^(despawnWhenHoldingItems =) true/\1 false/' '^despawnWhenHoldingItems = false' # sinon l'équipement des monstres qui disparaissent tombe au sol
   regler ftbchunks-world.snbt 's/(party_limit_mode:) "[a-z]+"/\1 "sum"/; s/(force_load_mode:) "[a-z]+"/\1 "always"/' 'force_load_mode: "always"'
@@ -39,14 +41,23 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
 # ---------- 1. Télécharger et contrôler (le serveur tourne toujours) ----------
 FICHIER=""; SERVEUR=""; NOTES="${NOTES_MAJ:-}";   # NOTES_MAJ : patch note écrit à la main, pour une mise à jour par lien
 URL="$LIEN"; NOM=""
-if [ "$LIEN" = curseforge ]; then
+CIBLE=""
+if [[ $LIEN =~ ^curseforge(:([0-9]{1,12}))?$ ]]; then
+  CIBLE=${BASH_REMATCH[2]:-}
   CF=$(env_lire CURSEFORGE_ID)
   [[ $CF =~ ^[0-9]+$ ]] || abandon "Palma n'est pas relié à CurseForge (\`CURSEFORGE_ID\` vide dans \`.env\`)."
-  VERSIONS=$(cf_versions "$CF") || abandon "CurseForge ne répond pas. Réessayez plus tard."
-  FICHIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$FICHIER" ] || abandon "aucune version publiée sur CurseForge."
-  VERSION=$(jq -r '.[0].version' <<<"$VERSIONS")
-  SERVEUR=$(cf_serveur "$CF" "$FICHIER")
-  if cf_a_jour "$VERSION" "$SERVEUR"; then
+  VERSIONS=$(cf_versions "$CF") || { [ -n "$CIBLE" ] && VERSIONS='[]' || abandon "CurseForge ne répond pas. Réessayez plus tard."; }   # version forcée : la liste peut manquer ou être en retard
+  DERNIER=$(jq -r '.[0].id // empty' <<<"$VERSIONS"); [ -n "$DERNIER$CIBLE" ] || abandon "aucune version publiée sur CurseForge."
+  if [ -n "$CIBLE" ]; then   # lien vers la version, ou directement vers son pack serveur
+    INFO=$(cf_lire "$CF/files/$CIBLE") || abandon "ce fichier n'existe pas dans le projet Palma sur CurseForge."
+    [ "$(jq -r '.data.projectId' <<<"$INFO")" = "$CF" ] && [ "$(jq -r '.data.status' <<<"$INFO")" = 4 ] || abandon "ce fichier n'est pas une version de Palma, ou CurseForge ne l'a pas encore validé. Réessayez après sa validation."
+    FICHIER=$(jq -r '.data.parentProjectFileId // empty' <<<"$INFO")
+    if [ -n "$FICHIER" ]; then SERVEUR=$CIBLE; else FICHIER=$CIBLE; SERVEUR=$(cf_serveur "$CF" "$FICHIER"); fi
+    VERSION=$(jq -r '.data | .displayName + " " + .fileName' <<<"$INFO" | grep -oE '[0-9]+(\.[0-9]+)+[0-9A-Za-z.-]*' | head -1); VERSION=${VERSION%.zip}; VERSION=${VERSION:-$CIBLE}
+  else
+    FICHIER=$DERNIER; VERSION=$(jq -r '.[0].version' <<<"$VERSIONS"); SERVEUR=$(cf_serveur "$CF" "$FICHIER")
+  fi
+  if [ -z "$CIBLE" ] && cf_a_jour "$VERSION" "$SERVEUR"; then
     [ -z "$ESSAI" ] && [ "$VERSION" = "$(env_lire PACK_VERSION)" ] && env_ecrire PACK_FICHIER "$FICHIER"
     discord "👍 Le serveur est déjà à jour (**$(env_lire PACK_VERSION)**, dernière version CurseForge : $VERSION). Rien n'a été modifié."; exit 0
   fi
@@ -103,7 +114,7 @@ MODS=$(ligne "➕ Ajoutés" "$(comm -23 <(echo "$A") <(echo "$B"))"; ligne "🔁
 [ ${#NOTES} -gt 2600 ] && NOTES="${NOTES:0:2600}…"$'\n'"[Suite sur CurseForge](https://www.curseforge.com/projects/${CF:-})"$'\n\n'
 PATCH="📜 **Patch note : Palma $VERSION**"$'\n\n'"${NOTES}${MODS:+**Mods**$'\n'$MODS}"
 BILAN="Pack **$VERSION_AVANT → $VERSION** · NeoForge $NEO_AVANT → $NEO · $NB mods ($(grep -c . <<<"$AJOUTS") fichiers ajoutés, $(grep -c . <<<"$RETRAITS") retirés)"
-[ "$VERSION" != "$VERSION_AVANT" ] || BILAN="Pack **$VERSION corrigé** · ${BILAN#* · }"
+[ "$VERSION" != "$VERSION_AVANT" ] || BILAN="Pack **$VERSION $([ -n "$CIBLE" ] && echo réinstallé || echo corrigé)** · ${BILAN#* · }"
 if [ -n "$ESSAI" ]; then echo "ESSAI réussi : $BILAN"; echo "$PATCH"; rm -rf "$NEUF"; exit 0; fi
 
 # ---------- 2. Prévenir et sauvegarder ----------
@@ -142,7 +153,7 @@ cp kubejs-reglages/*.js data/kubejs/server_scripts/ 2>/dev/null || echo "Attenti
 cp -r "$NEUF/pack/config/." data/config/
 (cd "$NEUF/pack" && find config -type f) | sort > pack-config.neuf
 [ -f "$NEUF/pack/server-icon.png" ] && cp "$NEUF/pack/server-icon.png" data/
-ALERTES=$(reglages)
+ALERTES=$(reglages); ALERTES=${ALERTES:+$'\n'$ALERTES}
 for f in mods-reglages/*.jar; do [ -f "data/mods/$(basename "$f")" ] || ALERTES+=$'\n'"⚠️ Notre mod \`$(basename "$f")\` n'est pas sur le serveur (tchat, mode admin)."; done
 chown -R 1000:1000 data/mods data/kubejs data/config
 timeout 120 python3 traductions/generer.py || echo "Attention : titres français des succès pas mis à jour."
@@ -152,8 +163,11 @@ env_ecrire NEOFORGE_VERSION "$NEO"; env_ecrire PACK_VERSION "$VERSION"; env_ecri
 docker compose up -d --no-deps --force-recreate mc >/dev/null 2>&1
 if en_ligne; then
   docker start mc-sauvegardes >/dev/null 2>&1   # arrêté avec le jeu quand le serveur est fermé exprès
+  # Version plus ancienne que la dernière : la mise à jour automatique attend la publication suivante (planning.sh), sinon elle la remplacerait 10 min plus tard
+  if [ -n "$CIBLE" ] && [ "$FICHIER" -lt "${DERNIER:-0}" ]; then echo "$DERNIER" > .maj-bloquee; else rm -f .maj-bloquee; fi
   mv pack-config.neuf pack-config.txt; rm -rf "$NEUF" "$AVANT/world"
-  discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter.${ALERTES:+$'\n'$ALERTES}" $VERT ANNONCE
+  discord "✅ **Serveur à jour et ouvert** : $BILAN"$'\n'"Mettez le modpack à jour chez vous avant de vous reconnecter." $VERT ANNONCE
+  [ -z "$ALERTES" ] || discord "🔧 **À vérifier après la mise à jour**$ALERTES" $ORANGE   # pour les admins, jamais dans « annonces »
   # Pas de patch note automatique (demande de Lusty, 2026-12-26) : seulement celui écrit à la main, s'il y en a un.
   [ -n "${NOTES_MAJ:-}" ] && discord "📜 **Patch note : Palma $VERSION**"$'\n\n'"$NOTES_MAJ" $BLEU ANNONCE
   exit 0

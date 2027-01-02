@@ -2,6 +2,8 @@
 // Deux rôles : admin (liste ADMINS, tout) et joueur (membre du serveur Discord, lecture seule de ce qui n'est pas privé).
 import http from 'node:http';
 import fs from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg', png: 'image/png' };
@@ -10,7 +12,7 @@ const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 const hache = x => createHash('sha256').update(x).digest('hex');
 const lireJson = async (f, defaut) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return defaut; } };
 
-export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, crashs = null, verrou = null, nouveautes = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
+export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, crashs = null, verrou = null, nouveautes = null, botDiscord = null, rcon = async () => '', estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
   const fichiers = new Map();
   for (const f of await fs.readdir(pages)) fichiers.set('/' + f, { type: TYPES[f.split('.').pop()] ?? 'application/octet-stream', corps: await fs.readFile(`${pages}/${f}`) });
   const F_SESSIONS = `${etat}/sessions-panel.json`;
@@ -44,7 +46,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     const l = [];
     for (const nom of await fs.readdir(sauvegardes).catch(() => [])) {
       const st = nom.startsWith('.') ? null : await fs.stat(`${sauvegardes}/${nom}`).catch(() => null);
-      if (st?.isFile()) l.push({ nom, date: st.mtimeMs, taille: st.size });
+      if (st?.isFile()) l.push({ nom, date: st.mtimeMs, taille: st.size, enCours: Date.now() - st.mtimeMs < 6e4 });
     }
     return l.sort((a, b) => b.date - a.date);
   }
@@ -89,6 +91,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       return s.admin || s.uuid === u ? f : { ...f, etat: null, prive: true }; // position, vie et inventaire : au joueur et aux admins seulement
     },
     crashs: () => crashs.lister(),
+    'bot-discord': () => botDiscord.lire(),
     async 'crash-complet'(s, p) { const t = await crashs.complet(p.get('id') ?? ''); if (t === null) throw Object.assign(new Error('Rapport introuvable.'), { code: 404 }); return { texte: t }; },
     verrou: s => { const v = verrou.lire(); return v && (s.admin ? v : { motif: v.motif }); },
     nouveautes: s => nouveautes.lire(s.id, s.admin),
@@ -104,7 +107,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     },
     async reglages() {
       const t = await fs.readFile(`${data}/server.properties`, 'utf8').catch(() => ''), v = k => t.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1] ?? null;
-      return { whitelist: v('white-list') === 'true', difficulte: v('difficulty'), max: v('max-players'), regles: await monde.regles() };
+      return { whitelist: v('white-list') === 'true', difficulte: v('difficulty'), max: v('max-players'), regles: await reglesActuelles() };
     },
     sauvegardes: listeSauvegardes,
     async journal(s, p) {
@@ -146,9 +149,47 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     verrouiller: b => ['verrou-action', { quoi: 'fermer', joueurs: b.joueurs, motif: phrase(b.motif, 100) }],
     deverrouiller: () => ['verrou-action', { quoi: 'ouvrir' }],
     maj: () => ['maj', {}],
+    'maj-forcer': b => { // version que la détection automatique ne voit pas, ou plus ancienne : page de la version, ou de son pack serveur ; le VPS vérifie que le fichier est bien du projet Palma
+      const n = String(b.lien ?? '').trim().match(/^https:\/\/(?:www\.)?curseforge\.com\/minecraft\/modpacks\/palma\/(?:files|download)\/(\d{1,12})(?:[/?#]\S*)?$/)?.[1];
+      if (!n) throw Object.assign(new Error('Lien refusé. Ouvre la version sur la page CurseForge de Palma et copie l\'adresse, du type https://www.curseforge.com/minecraft/modpacks/palma/files/10809952'), { code: 400 });
+      return ['maj', { fichier: n }];
+    },
+    regle: b => { // la liste des règles vient du monde lui-même : mods compris, et rien d'inventé
+      const nom = String(b.nom ?? ''), v = String(b.valeur ?? '');
+      if (!/^[\w.:-]{1,80}$/.test(nom) || !/^(true|false|\d{1,9})$/.test(v)) throw Object.assign(new Error('Valeur refusée : il faut un nombre entier positif.'), { code: 400 });
+      if (nom === 'randomTickSpeed' && +v > 100) throw Object.assign(new Error('100 au plus : au-delà, le serveur se fige.'), { code: 400 });
+      return ['commande', { texte: `gamerule ${nom} ${v}` }];
+    },
+    'reglages-bot': b => ['reglages-bot', { salons: b.salons, messages: b.messages, alertes: b.alertes, phrases: b.phrases }],
   };
 
   const LONGUES = { sauvegarde: 'Sauvegarde lancée. Le résultat arrive dans l\'historique.', redemarrer: 'Redémarrage dans 30 secondes, les joueurs sont prévenus.', arreter: 'Fermeture du serveur : dans 30 secondes si quelqu\'un joue, tout de suite sinon. Le résultat arrive dans l\'historique.', demarrer: 'Démarrage lancé. Le serveur sera jouable dans 2 à 3 minutes.' };
+
+  // Téléchargement d'une sauvegarde (10 Go) : envoyée au fil de l'eau, avec reprise. Deux à la fois au plus, pour ne pas gêner le jeu.
+  let envois = 0;
+  async function envoyerSauvegarde(s, nom, q, r) {
+    const f = (await listeSauvegardes()).find(x => x.nom === nom); // nom pris dans la liste : jamais un chemin
+    if (!f) throw Object.assign(new Error('Sauvegarde introuvable.'), { code: 404 });
+    if (f.enCours) throw Object.assign(new Error('Cette sauvegarde est en cours d\'écriture. Réessaie dans quelques minutes.'), { code: 409 });
+    if (envois >= 2) throw Object.assign(new Error('Deux téléchargements sont déjà en cours.'), { code: 429 });
+    const etag = `"${f.taille}-${Math.round(f.date)}"`, m = (!q.headers['if-range'] || q.headers['if-range'] === etag) && q.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+    const debut = m ? +m[1] : 0, fin = m && m[2] ? Math.min(+m[2], f.taille - 1) : f.taille - 1;
+    if (debut > fin) { r.writeHead(416, { 'Content-Range': `bytes */${f.taille}` }); return r.end(); }
+    envois++;
+    try {
+      if (!debut) historique.noter(s.nom, 'Panel', `Téléchargement de la sauvegarde ${nom}`);
+      r.writeHead(m ? 206 : 200, { 'Content-Type': 'application/gzip', 'Content-Length': fin - debut + 1, 'Content-Disposition': `attachment; filename="${nom.replace(/[^\w.-]/g, '_')}"`, 'Accept-Ranges': 'bytes', ETag: etag, 'Cache-Control': 'no-store', ...(m ? { 'Content-Range': `bytes ${debut}-${fin}/${f.taille}` } : {}) });
+      await pipeline(createReadStream(`${sauvegardes}/${nom}`, { start: debut, end: fin }), r);
+    } catch (e) { if (e.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.log('Sauvegarde, envoi :', e.message); r.destroy(); } finally { envois--; }
+  }
+
+  // Règles : level.dat n'est écrit que toutes les 5 minutes, donc les changements faits ici passent devant jusqu'à la prochaine écriture
+  const reglesChangees = new Map();
+  async function reglesActuelles() {
+    const l = await monde.regles(), ecrit = (await fs.stat(`${data}/world/level.dat`).catch(() => null))?.mtimeMs ?? 0;
+    for (const [k, x] of reglesChangees) if (x.t > ecrit) l[k] = x.v; else reglesChangees.delete(k);
+    return l;
+  }
 
   async function traiter(q, r) {
     const u = new URL(q.url, origine), chemin = u.pathname;
@@ -185,6 +226,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       }
       if (chemin.startsWith('/api/')) {
         const s = await session(q); if (!s) return json(401, { erreur: 'Session expirée.' });
+        if (chemin === '/api/sauvegarde-fichier') { if (!s.admin) return json(403, { erreur: 'Réservé aux admins.' }); return envoyerSauvegarde(s, u.searchParams.get('nom'), q, r); }
         const nom = chemin.slice(5); if (!Object.hasOwn(LECTURE, nom)) return json(404, { erreur: 'Inconnu.' });
         if (!s.admin && (!LECTURE_JOUEUR.includes(nom) || (nom === 'outil' && u.searchParams.get('nom') === 'performances'))) return json(403, { erreur: 'Réservé aux admins.' });
         return json(200, await LECTURE[nom](s, u.searchParams));
@@ -196,7 +238,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     if (q.method !== 'POST') return json(405, { erreur: 'Méthode refusée.' });
     if (q.headers.origin !== origine || !/^application\/json\b/.test(q.headers['content-type'] ?? '')) return json(403, { erreur: 'Origine refusée.' });
     const s = await session(q); if (!s) return json(401, { erreur: 'Session expirée.' });
-    let brut = ''; for await (const c of q) { brut += c; if (brut.length > 10000) { json(413, { erreur: 'Trop long.' }); return q.destroy(); } }
+    let brut = ''; for await (const c of q) { brut += c; if (brut.length > 20000) { json(413, { erreur: 'Trop long.' }); return q.destroy(); } }
     let b; try { b = JSON.parse(brut || '{}'); } catch { return json(400, { erreur: 'Demande illisible.' }); }
     if (chemin === '/api/deconnexion') { sessions.delete(hache(cookies(q)['__Host-panel'])); await garder(); return envoyer(200, '{}', { 'Content-Type': 'application/json', 'Set-Cookie': '__Host-panel=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }); }
     if (chemin === '/api/nouveautes-vues') { await nouveautes.vu(s.id, s.admin); return json(200, {}); }
@@ -213,7 +255,14 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       agir(commande, options, s).then(t => historique.noter(s.nom, 'Panel', `Résultat : ${t}`)).catch(e => historique.noter(s.nom, 'Panel', `Échec : ${e.message}`));
       return json(200, { texte: LONGUES[commande] });
     }
-    return json(200, { texte: await agir(commande, options, s) });
+    const texte = await agir(commande, options, s);
+    const g = commande === 'commande' && options.texte.trim().match(/^\/?gamerule (\S+) (\S+)$/);
+    if (g) { // on relit la valeur dans le jeu : une règle refusée ne s'affiche pas comme changée
+      const vraie = (await rcon(`gamerule ${g[1]}`).catch(() => '')).match(/: (\S+)\s*$/)?.[1]?.replace(/\x1b.*$/, '');
+      if (vraie) reglesChangees.set(g[1], { v: vraie, t: Date.now() });
+      if (b.action === 'regle') { if (vraie !== g[2]) throw Object.assign(new Error('Le jeu a refusé cette règle.'), { code: 409 }); return json(200, { texte: 'Règle changée.' }); }
+    }
+    return json(200, { texte });
   }
 
   const serveur = http.createServer((q, r) => traiter(q, r).catch(e => {
