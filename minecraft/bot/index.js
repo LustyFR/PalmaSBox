@@ -566,7 +566,7 @@ async function executer(i) {
 
     case 'sauvegarde': {
       await i.deferReply();
-      const r = await demanderAuVps('sauvegarde');
+      const r = await demanderAuVps('sauvegarde', 840000); // 10 Go : 4 à 7 min. Discord accepte la réponse pendant 15 min
       return i.editReply(r.ok ? `💾 Sauvegarde réussie : \`${r.texte}\`` : `❌ Sauvegarde échouée : ${r.texte}`);
     }
 
