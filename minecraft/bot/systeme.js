@@ -32,3 +32,8 @@ export function parJoueurs(mesures) { // ce que coûte chaque joueur de plus
   const g = {}; for (const m of mesures) if (m.n != null && m.ms != null) (g[m.n] ??= []).push(m);
   return Object.entries(g).map(([n, l]) => ({ n: +n, heures: r1(l.length / 12), ms: r1(rang(l.map(m => m.ms), .5)), msHaut: r1(rang(l.map(m => m.ms), .95)), gels: l.some(m => m.gels != null) ? r1(l.reduce((a, m) => a + (m.gels ?? 0), 0) / (l.filter(m => m.gels != null).length / 12)) : null }));
 }
+// Dernière valeur connue de chaque mesure, sur 20 minutes au plus
+export function derniereMesure(mesures, maintenant = Date.now()) {
+  const l = mesures.slice(-4).filter(m => maintenant - m.t < 12e5).reverse(); if (!l.length) return null;
+  return { ...l[0], cpu: l.find(m => m.cpu != null)?.cpu ?? null, java: l.find(m => m.java != null)?.java ?? null };
+}
