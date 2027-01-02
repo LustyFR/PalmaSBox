@@ -23,7 +23,7 @@
     [2, 1, 'minecraft:spyglass', 'Joueurs', 'Qui est là', 'palma joueurs'],
     [3, 1, 'minecraft:paper', 'Message privé', 'Choisir un joueur, puis écrire', '@msg'],
     [4, 1, 'minecraft:name_tag', 'Discord', 'Le lien du Discord', 'palma discord'],
-    [5, 1, 'minecraft:white_bed', 'Absent', 'Dire que tu es AFK. Bouge pour revenir', 'afk'],
+    [5, 1, 'minecraft:white_bed', 'Absent', 'Dire que tu es AFK. Avance de 5 blocs pour revenir', 'afk'],
     // Palmes et progression
     [0, 2, 'minecraft:gold_ingot', 'Mes Palmes', 'Voir ton solde', 'palma solde'],
     [1, 2, 'minecraft:gold_nugget', 'Envoyer des Palmes', 'Choisir un joueur, puis écrire le montant', '@payer'],

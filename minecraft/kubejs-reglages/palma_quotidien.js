@@ -8,6 +8,7 @@
   var CYCLE = 120              // secondes entre deux nettoyages réguliers, même sous le seuil (demande de Lusty, 2026-12-28)
   var DELAI_OBJETS = 10        // secondes de compte à rebours avant la suppression
   var ABSENT = 10 * 60         // secondes sans rien faire avant d'être absent
+  var RETOUR = 5               // blocs à parcourir à pied pour ne plus être absent (demande de Lusty, 2027-01-02)
   var IMMOBILE = 5             // secondes de calme après /afk avant d'être protégé : /afk ne sauve pas en plein combat
   var REPIT = 3                // secondes de protection au retour, le temps de reprendre la main
   var DUREE_VOTE = 60, REPOS_VOTE = 15 * 60 // secondes
@@ -106,7 +107,7 @@
     else if (v.garde && !v.absent) v.repit = REPIT
     else if (!v.garde && v.absent && v.calme >= IMMOBILE) {
       proteger(p, v)
-      dire(s, p.username, [{ text: 'Tu es protégé : rien ne peut te blesser. Bouge pour revenir.', color: 'gray', italic: true }])
+      dire(s, p.username, [{ text: 'Tu es protégé : rien ne peut te blesser. Avance de ' + RETOUR + ' blocs pour revenir.', color: 'gray', italic: true }])
     }
     if (!v.garde) return
     if (p.getFoodData().getFoodLevel() < v.faim) p.getFoodData().setFoodLevel(v.faim)
@@ -128,19 +129,24 @@
     if (v.annonce) dire(s, PRESENTS, [{ text: p.username + ' est de retour.', color: 'gray', italic: true }])
     v.annonce = false
   }
-  // /afk : absent tout de suite, annoncé à tous. Bouger ou refaire /afk pour revenir.
+  // /afk : absent tout de suite, annoncé à tous. Marcher RETOUR blocs ou refaire /afk pour revenir.
   function afk(ctx) {
     var p = ctx.source.player
     if (!p) return 0
     var s = p.server, v = suivis[String(p.getUuid())]
     if (!v) return 0 // connecté depuis moins d'une seconde
     if (v.absent) { revenir(s, p, v); teindre(s, p, false); return 1 }
-    v.absent = true; v.annonce = true; v.delai = 3; v.calme = 0
+    v.absent = true; v.annonce = true; v.delai = 3; v.calme = 0; v.dx = 0; v.dz = 0
     noter(p, true)
     teindre(s, p, true)
     dire(s, PRESENTS, [{ text: p.username + ' est AFK.', color: 'gray', italic: true }])
     return 1
   }
+  // Protégé, on ne se bat pas et on ne construit pas : frapper, casser ou poser un bloc fait revenir tout de suite.
+  function agit(p) { var v = p ? suivis[String(p.getUuid())] : null; if (v && v.absent) { revenir(p.server, p, v); teindre(p.server, p, false) } }
+  EntityEvents.beforeHurt(event => { var a = event.source.actual; if (a && a.isPlayer()) agit(a) })
+  BlockEvents.broken(event => { agit(event.player) })
+  BlockEvents.placed(event => { agit(event.player) })
   function suivreAbsents(s, l) {
     l.forEach(p => {
       var id = String(p.getUuid()), v = suivis[id]
@@ -149,16 +155,19 @@
       var trace = [p.getYaw().toFixed(1), p.getPitch().toFixed(1), String(p.getLastActionTime())].join()
       var x = p.getX(), z = p.getZ()
       if (!v) {
-        v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false, delai: 0, annonce: false, garde: false, repit: 0 }
+        v = suivis[id] = { trace: trace, x: x, z: z, calme: 0, absent: false, delai: 0, annonce: false, garde: false, repit: 0, dx: 0, dz: 0 }
         if (p.persistentData.contains('palma_abri')) exposer(p, v)
       }
-      // Protégé, il faut vraiment marcher pour revenir : un animal qui pousse le joueur ne doit pas lui enlever sa protection.
-      var bouge = trace !== v.trace || (marche && Math.abs(x - v.x) + Math.abs(z - v.z) > (v.garde ? 1 : 0.15))
+      var px = x - v.x, pz = z - v.z, pas = Math.sqrt(px * px + pz * pz)
+      var bouge = trace !== v.trace || (marche && pas > 0.15)
+      // Absent, tourner la tête ou faire un petit pas ne suffit pas : on compte les blocs depuis l'endroit où il s'est arrêté.
+      // Moins d'un bloc par seconde ne compte pas : un animal qui pousse le joueur ne doit pas lui enlever sa protection.
+      if (v.absent && v.delai === 0 && marche && pas > 1) { v.dx += px; v.dz += pz }
       v.trace = trace; v.x = x; v.z = z
       if (v.delai > 0) { v.delai--; bouge = false } // juste après /afk : taper la commande compte comme une activité
       v.calme = bouge ? 0 : v.calme + 1
-      if (!v.absent && v.calme >= ABSENT) { v.absent = true; noter(p, true) }
-      else if (v.absent && bouge) revenir(s, p, v)
+      if (!v.absent && v.calme >= ABSENT) { v.absent = true; v.dx = 0; v.dz = 0; noter(p, true) }
+      else if (v.absent && v.dx * v.dx + v.dz * v.dz >= RETOUR * RETOUR) revenir(s, p, v)
       abriter(s, p, v)
       teindre(s, p, v.absent)
     })
