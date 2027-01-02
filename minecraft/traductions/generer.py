@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Titres des succès en français. Relancé par maj-palma.sh après chaque mise à jour du pack.
-#   generer.py            écrit bot-etat/succes-fr.json, lu par le bot (Discord et panel)
+# Titres des succès et noms des objets en français. Relancé par maj-palma.sh après chaque mise à jour du pack.
+#   generer.py            écrit bot-etat/succes-fr.json et bot-etat/noms-fr.json, lus par le bot (Discord et panel)
 #   generer.py --jeu DIR  écrit aussi DIR/kubejs/assets/<mod>/lang/fr_fr.json, à mettre dans le modpack des joueurs
 # Sources, de la plus forte à la plus faible : succes.txt (nos traductions), minecraft_fr.json (officiel), français livré dans les mods.
 import glob, io, json, os, re, sys, zipfile
@@ -54,6 +54,20 @@ sortie = BASE + '/bot-etat/succes-fr.json'
 with open(sortie + '.tmp', 'w', encoding='utf-8') as f: json.dump({'titres': titres, 'ids': ids}, f, ensure_ascii=False)
 os.replace(sortie + '.tmp', sortie)
 print(f'{len(ids)} succès en français, {len(manque)} sans traduction, {len(nous) - len(utiles)} lignes inutilisées')
+# Noms des objets, blocs et créatures : français du jeu ou du mod, sinon anglais du mod
+noms_officiels = json.load(open(ICI + '/minecraft_noms_fr.json', encoding='utf-8')); maison = {}
+for f in glob.glob(D + '/kubejs/assets/*/lang/fr_fr.json'):
+    try: maison.update({k: v for k, v in json.load(open(f, encoding='utf-8-sig')).items() if isinstance(v, str)})
+    except Exception as e: print('ignoré :', f, e)
+noms = {'objets': {}, 'creatures': {}}; francais = 0
+for k in sorted({**en, **fr, **noms_officiels, **maison}):  # block avant item : le nom de l'objet l'emporte
+    if not (m := re.match(r'(item|block|entity)\.([a-z0-9_-]+)\.([a-z0-9_/-]+)$', k)): continue
+    f = noms_officiels.get(k) or maison.get(k) or fr.get(k); v = re.sub(r'[§&][0-9a-fk-or]', '', f or en.get(k, '')).strip()
+    if v and '%' not in v: francais += bool(f); noms['creatures' if m[1] == 'entity' else 'objets'][m[2] + ':' + m[3]] = v
+sortie = BASE + '/bot-etat/noms-fr.json'
+with open(sortie + '.tmp', 'w', encoding='utf-8') as f: json.dump(noms, f, ensure_ascii=False)
+os.replace(sortie + '.tmp', sortie)
+print(f"{len(noms['objets'])} objets et {len(noms['creatures'])} créatures nommés, dont {francais} en français")
 if '-v' in sys.argv: print('\n'.join(manque)); print('inutilisées :', sorted(set(nous) - utiles))
 if '--jeu' in sys.argv:
     for m, l in jeu.items():

@@ -161,3 +161,5 @@ textarea { font: inherit; color: var(--creme); background: var(--nuit); border: 
 .quetes li > :last-child.petit { white-space: normal; text-align: right; }
 @media (max-width: 1320px) { .barre { flex-wrap: wrap; gap: .25rem .75rem; } .moi { margin-left: auto; } nav { order: 3; flex: 1 0 100%; } }
 @media (min-width: 700px) { nav { flex-wrap: wrap; } } /* ordinateur : tout le menu visible, sur deux lignes au besoin */
+.choix-objets { display: grid; gap: .35rem; margin-top: .5rem; max-height: 15rem; overflow: auto; }
+.choix-objets button { display: flex; flex-wrap: wrap; gap: .15rem .6rem; justify-content: space-between; text-align: left; }

@@ -98,3 +98,10 @@ test('performances : processeur, regroupement, gels sans ceux du démarrage ni d
   await h.mesurer({ enLigne: true, joueurs: ['a'], tps: 20, mspt: 20 }); assert.equal(h.mesures.at(-1).gels, 1); assert.equal(h.gels.n, 0);
   const g = new Historique({ etat: d, logs: d }); await g.charger(); assert.equal(g.mesures.reduce((a, x) => a + x.gels, 0), 3); assert.equal(g.gels.n, 0);
 });
+test('noms des objets : français, repli lisible, recherche sans accents, créature et objet de même identifiant', async () => {
+  const d = await dossier(), n = await import('../bot/noms.js'); assert.equal(n.nomObjet('x:bloc_rare'), 'Bloc rare');
+  await fs.writeFile(`${d}/noms.json`, JSON.stringify({ objets: { 'minecraft:chicken': 'Poulet cru', 'minecraft:iron_sword': 'Épée en fer', 'a:sword_rack': 'Râtelier à épée' }, creatures: { 'minecraft:chicken': 'Poule' } })); await n.chargerNoms(`${d}/noms.json`);
+  assert.equal(n.nomObjet('minecraft:chicken'), 'Poulet cru'); assert.equal(n.nomCreature('minecraft:chicken'), 'Poule'); assert.equal(n.nomObjet('constructor'), 'Constructor');
+  assert.deepEqual(n.chercherObjets('EPEE').map(x => x.id), ['minecraft:iron_sword', 'a:sword_rack']); assert.equal(n.chercherObjets('e').length, 0); assert.equal(n.chercherObjets('iron_sw')[0].id, 'minecraft:iron_sword');
+  const r = n.nomsDesStats({ 'minecraft:custom': { 'minecraft:jump': 1 }, 'minecraft:killed': { 'minecraft:chicken': 2 }, 'minecraft:used': { 'minecraft:chicken': 1 } }); assert.deepEqual(r, { 'minecraft:killed': { 'minecraft:chicken': 'Poule' }, 'minecraft:used': { 'minecraft:chicken': 'Poulet cru' } });
+});

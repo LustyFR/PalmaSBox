@@ -4,6 +4,9 @@ import fs from 'node:fs/promises';
 export const NOUVEAUTES = [
   { id: '2027-01-02', date: '2027-01-02', points: [
     { titre: 'Nouveautés du panel', texte: 'Cette fenêtre présente ce qui change, une seule fois après chaque mise à jour. Pour la relire : « Nouveautés », en bas de page.' },
+    { titre: 'Pages toujours à jour', texte: 'Les pages s\'actualisent toutes seules, toutes les 15 secondes à 1 minute, sauf pendant que tu écris.' },
+    { titre: 'Vrais noms des objets', texte: 'Inventaires, statistiques, quêtes et missions affichent le nom des objets et des créatures, en français quand il existe.' },
+    { titre: 'Donner un objet', texte: 'Cherche l\'objet par son nom, plus besoin de connaître son identifiant.', admin: true },
     { titre: 'Arrêter et démarrer', texte: 'Le serveur peut être fermé depuis l\'accueil ou les commandes. Il reste fermé jusqu\'à ce que tu le démarres, ou jusqu\'à une mise à jour du modpack.', admin: true },
     { titre: 'Verrouiller le serveur', texte: 'Coche les joueurs qui peuvent entrer pendant un test. Les autres sont expulsés et refusés jusqu\'au déverrouillage.', admin: true },
     { titre: 'Page Crashs', texte: 'Chaque crash avec le mod suspect, et un bouton pour copier le tout dans Claude Code.', admin: true },

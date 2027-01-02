@@ -13,8 +13,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -23,7 +26,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.slf4j.LoggerFactory;
 
-// /admin (opérateurs seulement) : créatif, vol, invisible, commandes et terrains protégés ouverts. Refaire /admin pour redevenir comme avant.
+// /admin (opérateurs seulement) : spectateur, invisible, commandes et terrains protégés ouverts. Les objets se donnent avec /give. Refaire /admin pour redevenir comme avant.
 // Hors de ce mode, un opérateur est un joueur normal : ni commandes d'admin, ni créatif, ni protection contournée (DroitsMixin).
 // Chaque entrée et sortie est écrite dans le journal : le bot la montre dans l'historique du panel (historique.js).
 // Le « [Admin] » du chat et de la liste Tab est posé par palma_reglages.js, qui lit estAdmin().
@@ -73,15 +76,13 @@ public class PalmaServeur {
         activer(j);
         noter(j, "est passé en mode admin");
         annoncer(j, "est passé en mode admin");
-        dire(j, "Mode admin activé : créatif, vol, invisible, terrains protégés ouverts. /admin pour arrêter.", ChatFormatting.GREEN);
+        dire(j, "Mode admin activé : spectateur et invisible. Objets : /give. /admin pour arrêter.", ChatFormatting.GREEN);
     }
 
     private static void activer(ServerPlayer j) {
         ADMINS.add(j.getUUID());
         j.server.getPlayerList().sendPlayerPermissionLevel(j); // ses commandes d'admin apparaissent
-        j.setGameMode(GameType.CREATIVE);
-        j.getAbilities().flying = true;
-        j.onUpdateAbilities();
+        j.setGameMode(GameType.SPECTATOR);
         terrains(j, true);
         rafraichir(j);
     }
@@ -95,6 +96,7 @@ public class PalmaServeur {
         garde(j).remove(DEBUT);
         ADMINS.remove(j.getUUID());
         j.server.getPlayerList().sendPlayerPermissionLevel(j);
+        degager(j);
         if (!j.onGround() && avant.isSurvival()) j.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 600, 0, false, false)); // sorti en plein vol
         j.resetFallDistance();
         j.setGameMode(avant);
@@ -115,6 +117,17 @@ public class PalmaServeur {
         annoncer(j, "s'est connecté en mode admin");
         dire(j, "Tu es toujours en mode admin. /admin pour arrêter.", ChatFormatting.GREEN);
     }
+
+    // Un spectateur traverse les murs : sorti dans la roche, il y étoufferait. On le remonte à la première place libre.
+    private static void degager(ServerPlayer j) {
+        var taille = j.getDimensions(Pose.STANDING); var monde = j.serverLevel();
+        if (monde.noCollision(taille.makeBoundingBox(j.position()))) return;
+        for (int y = Math.max(j.getBlockY(), monde.getMinBuildHeight()) + 1; y <= monde.getMaxBuildHeight(); y++) {
+            Vec3 p = new Vec3(j.getBlockX() + 0.5, y, j.getBlockZ() + 0.5);
+            if (libre(j, taille.makeBoundingBox(p))) { j.teleportTo(p.x, p.y, p.z); return; }
+        }
+    }
+    private static boolean libre(ServerPlayer j, AABB place) { return j.serverLevel().noCollision(place) && !j.serverLevel().containsAnyLiquid(place); }
 
     // Recalcule tout de suite qui voit ce joueur, et qui il voit
     private static void rafraichir(ServerPlayer j) { j.serverLevel().getChunkSource().move(j); }

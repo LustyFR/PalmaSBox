@@ -31,7 +31,8 @@ export function lireNbt(b) {
   p = 1; T[8]();
   return T[10]();
 }
-export const joli = id => String(id).replace(/^[^:]*:/, '').replace(/[_/]/g, ' ').replace(/^./, c => c.toUpperCase());
+import { joli, nomObjet } from './noms.js';
+export { joli };
 const sansCodes = t => t.replace(/[§&][0-9a-fk-or]/gi, '');
 
 export class Monde {
@@ -50,7 +51,7 @@ export class Monde {
       const chapitre = { id: c.id, ordre: c.order_index ?? 0, nom: sansCodes(lang[`chapter.${c.id}.title`] ?? joli(c.filename ?? f)), quetes: [] };
       for (const q of c.quests ?? []) {
         const t = q.tasks?.[0] ?? {}, item = typeof t.item === 'string' ? t.item : t.item?.id;
-        const x = { id: q.id, nom: sansCodes(lang[`quest.${q.id}.title`] ?? lang[`task.${t.id}.title`] ?? (item ? joli(item) : t.advancement ? joli(t.advancement) : 'Quête sans titre')), chapitre: chapitre.nom, taches: (q.tasks ?? []).map(k => k.id) };
+        const x = { id: q.id, nom: sansCodes(lang[`quest.${q.id}.title`] ?? lang[`task.${t.id}.title`] ?? (item ? nomObjet(item) : t.advancement ? joli(t.advancement) : 'Quête sans titre')), chapitre: chapitre.nom, taches: (q.tasks ?? []).map(k => k.id) };
         chapitre.quetes.push(x); parId.set(x.id, x);
       }
       chapitres.push(chapitre);
@@ -147,7 +148,7 @@ export class Monde {
     const equipe = eq.find(e => e.membres.some(m => m.uuid === uuid)) ?? null, evts = historique.liste.filter(e => e.joueur === nom || e.joueurs?.includes(nom));
     let etat = null;
     try {
-      const f = `${this.monde}/playerdata/${uuid}.dat`, d = lireNbt(await fs.readFile(f)), objets = l => (l ?? []).map(o => ({ id: o.id, nom: joli(o.id), n: o.count ?? 1, place: o.Slot }));
+      const f = `${this.monde}/playerdata/${uuid}.dat`, d = lireNbt(await fs.readFile(f)), objets = l => (l ?? []).map(o => ({ id: o.id, nom: nomObjet(o.id), n: o.count ?? 1, place: o.Slot }));
       const m = d.LastDeathLocation;
       etat = { date: (await fs.stat(f)).mtimeMs, vie: d.Health, faim: d.foodLevel, niveau: d.XpLevel, xp: d.XpTotal, dimension: joli(d.Dimension ?? ''), pos: d.Pos?.map(Math.round), mode: ['Survie', 'Créatif', 'Aventure', 'Spectateur'][d.playerGameType] ?? 'Inconnu',
         mort: m?.pos ? { dimension: joli(m.dimension ?? ''), pos: [...m.pos] } : null, inventaire: objets(d.Inventory), ender: objets(d.EnderItems),
@@ -155,7 +156,7 @@ export class Monde {
         palier: { haven: 'Refuge', frontier: 'Frontière', ascent: 'Ascension', summit: 'Sommet', pinnacle: 'Apogée' }[d['neoforge:attachments']?.['apotheosis:world_tier']] ?? null,
         tombes: await this.tombes(uuid), maisons: await this.maisons(uuid), waystones: (await this.waystones()).filter(w => w.joueur === nom) };
     } catch {}
-    const pj = palma.j?.[uuid], missions = l => (l ?? []).map(x => ({ nom: joli(x.i), fait: x.f, but: x.q, prix: x.p }));
+    const pj = palma.j?.[uuid], missions = l => (l ?? []).map(x => ({ nom: nomObjet(x.i), fait: x.f, but: x.q, prix: x.p }));
     return { uuid, nom, enLigne: enLigne.includes(nom), equipe: equipe && { nom: equipe.nom, membres: equipe.membres.map(m => m.nom) }, etat,
       palma: pj ? { solde: pj.solde, age: pj.age, nomAge: livre.chapitres.find(c => c.ordre === pj.age)?.nom ?? null, jour: missions(pj.jour?.l), semaine: missions(pj.sem?.l) } : null,
       competences: await this.competences(uuid), quetes: await this.progression(equipe?.id ?? uuid), succes: await this.succes(uuid, evts.filter(e => e.type === 'progres'), (await historique.titresSucces()).ids), stats: stats.stats ?? {},
