@@ -53,7 +53,7 @@ function rconDirect(cmd, delai = 5000) {
       return p;
     };
     s.on('connect', () => s.write(paquet(1, 3, RCON_PASSWORD)));
-    s.on('error', e => fin(e));
+    s.on('error', e => { if (/ECONNREFUSED|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN/.test(e.code)) e.message = 'Le serveur est fermé ou redémarre.'; fin(e); }); // e.code reste : il sert à savoir qu'il est hors ligne
     s.on('data', d => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 4) {
@@ -876,7 +876,7 @@ async function outil(commandName, admin) {
   let r = {};
   const garder = async m => { r = typeof m === 'string' ? { texte: m } : { texte: m.content, ...m.embeds?.[0]?.toJSON() }; };
   await executer({ commandName, via: 'Panel', user: { id: admin.id, username: admin.nom }, memberPermissions: null, options: { getString: () => null, getSubcommand: () => null }, deferReply: async () => {}, reply: garder, editReply: garder });
-  const net = t => (t ?? '').replace(/\*\*|`|[🟩⬜]/gu, '').trim();
+  const net = t => (t ?? '').replace(/\*\*|`|[🟩⬜]|\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/^ +/gm, '').trim(); // pas d'emoji dans le panel
   return { titre: net(r.title ?? r.texte), texte: net(r.description), champs: (r.fields ?? []).map(f => ({ nom: net(f.name), valeur: net(f.value) })), note: net(r.footer?.text) };
 }
 const lireVersions = async () => Object.fromEntries((await fs.readFile('/etat/versions', 'utf8').catch(() => '')).split('\n').map(l => l.split('=')).filter(x => x.length === 2));
