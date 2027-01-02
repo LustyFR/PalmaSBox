@@ -240,6 +240,16 @@ const mesure = (nom, valeur, detail) => h('div', {}, h('span', { class: 'doux pe
 // Boutons du serveur selon son état, l'action principale en premier
 const serveur = e => [...(e.enLigne ? [['Sauvegarder', A.sauvegarde], ['Redémarrer', A.redemarrer], ['Arrêter', A.arreter]] : e.ferme ? [['Démarrer', A.demarrer]] : [['Redémarrer', A.redemarrer], ['Arrêter', A.arreter], ['Démarrer', A.demarrer]]),
   e.verrou ? ['Déverrouiller', A.deverrouiller] : ['Verrouiller', A.verrouiller], ['Mettre à jour le pack', A.maj]];
+// Sous la liste des joueurs, page Membres
+async function quetes() {
+  const [d, l] = await Promise.all([api('quetes'), api('historique?types=quete')]), c = d.palma.commu;
+  return [h('div', {}, h('h2', { class: 'grand' }, 'Quêtes'), h('p', { class: 'doux' }, 'Avancée de chaque équipe dans les neuf âges. Une quête finie est annoncée dans le jeu et sur Discord.')),
+    c && h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Quête communautaire de la semaine'), h('span', { class: 'nombre' }, `${nb(c.fait)}/${nb(c.objectif)}, ${nb(c.cagnotte)} Palmes à partager`)), jauge(c.fait, c.objectif, 'Quête communautaire')),
+    d.equipes.length ? h('div', { class: 'deux' }, d.equipes.map(x => h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, x.nom), h('span', { class: 'nombre' }, `${x.faites}/${x.total}`)), h('p', { class: 'doux' }, x.membres.join(', ')), chapitres(x)))) : h('p', { class: 'doux' }, 'Aucune quête terminée pour l\'instant.'),
+    h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Dernières quêtes terminées'), h('a', { href: '#historique/quete' }, 'Toutes')), fil(l.slice(0, 15), 'Aucune pour l\'instant.'))];
+}
+// Son propre nom ouvre son profil complet, avec le compte lié
+const versJoueur = uuid => uuid === moi.uuid ? '#moi' : '#joueur/' + uuid;
 const PAGES = {
   async accueil() {
     const e = await api('accueil'), sv = e.sauvegarde, n = e.joueurs.length, tps = e.tps;
@@ -262,12 +272,12 @@ const PAGES = {
     ];
   },
   async membres() {
-    const [l, adm] = await Promise.all([api('membres'), moi.admin && api('admins')]), q = (t, x, b, danger = true, champs) => ({ titre: t, texte: x, bouton: b, danger, champs }), raison = [{ cle: 'raison', nom: 'Raison (affichée au joueur)', max: 150 }];
-    return [h('div', { class: 'tete' }, h('div', {}, h('h1', {}, 'Membres'), h('p', { class: 'doux' }, `${l.filter(x => x.whitelist).length} sur la liste blanche, ${l.filter(x => x.enLigne).length} en ligne`)), moi.admin && h('button', { class: 'principal', onclick: A.ajouter }, 'Ajouter un joueur')),
+    const [l, adm, qu] = await Promise.all([api('membres'), moi.admin && api('admins'), quetes().catch(() => [h('p', { class: 'doux' }, 'Quêtes indisponibles pour l\'instant.')])]), q = (t, x, b, danger = true, champs) => ({ titre: t, texte: x, bouton: b, danger, champs }), raison = [{ cle: 'raison', nom: 'Raison (affichée au joueur)', max: 150 }];
+    return [h('div', { class: 'tete' }, h('div', {}, h('h1', {}, 'Membres'), h('p', { class: 'doux' }, `${l.filter(x => x.whitelist).length} sur la liste blanche, ${l.filter(x => x.enLigne).length} en ligne`)), h('div', { class: 'filtres' }, !moi.uuid && h('a', { class: 'bouton', href: '#moi' }, 'Lier mon compte Minecraft'), moi.admin && h('button', { class: 'principal', onclick: A.ajouter }, 'Ajouter un joueur'))),
       h('section', { class: 'panneau membres' }, h('div', { class: 'defile' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Joueur', 'Statut', 'Équipe', 'Temps de jeu', 'Morts', 'Vu', ...(moi.admin ? [''] : [])].map((x, i) => h('th', { class: (i === 3 || i === 4) && 'nombre' }, x || h('span', { 'aria-label': 'Actions' }))))),
         h('tbody', {}, l.map(m => { const d = { pseudo: m.nom }; return h('tr', {},
-          h('td', {}, h('a', { class: 'joueur', href: '#joueur/' + m.uuid }, tete(m.nom), m.nom)),
+          h('td', {}, h('a', { class: 'joueur', href: versJoueur(m.uuid) }, tete(m.nom), m.nom, m.uuid === moi.uuid && h('span', { class: 'doux petit' }, 'Mon profil'))),
           h('td', {}, h('span', { class: 'etiquettes' }, m.enLigne && h('span', { class: 'etiquette la' }, 'En ligne'), m.op && h('span', { class: 'etiquette op' }, 'Op'), m.banni && h('span', { class: 'etiquette ban', title: m.banni.raison }, 'Banni'), !m.whitelist && h('span', { class: 'etiquette' }, 'Hors liste blanche'))),
           h('td', { 'data-nom': 'Équipe' }, m.equipe ? m.equipe.nom + (m.equipe.rang === 'owner' ? ' (chef)' : '') : 'Aucune'),
           h('td', { class: 'nombre', 'data-nom': 'Temps de jeu' }, m.temps ? duree(m.temps) : 'Jamais'), h('td', { class: 'nombre', 'data-nom': 'Morts' }, nb(m.morts)),
@@ -277,7 +287,7 @@ const PAGES = {
             m.op ? h('button', { onclick: () => lancer('deop', q(`Retirer les droits op de ${m.nom} ?`, 'Il ne pourra plus utiliser les commandes admin en jeu.', 'Retirer l\'op'), d) }, 'Retirer l\'op') : m.whitelist && h('button', { onclick: () => lancer('op', q(`Rendre ${m.nom} op ?`, 'Il pourra utiliser toutes les commandes en jeu.', 'Rendre op'), d) }, 'Rendre op'),
             m.enLigne && h('button', { onclick: () => lancer('kick', q(`Expulser ${m.nom} ?`, 'Il pourra revenir aussitôt.', 'Expulser', true, raison), d) }, 'Expulser'),
             m.banni ? h('button', { onclick: () => lancer('deban', q(`Débannir ${m.nom} ?`, `Raison du bannissement : ${m.banni.raison}`, 'Débannir', false), d) }, 'Débannir') : h('button', { class: 'danger', onclick: () => lancer('ban', q(`Bannir ${m.nom} ?`, 'Il sera déconnecté et ne pourra plus revenir.', 'Bannir', true, raison), d) }, 'Bannir')))); }))))),
-      adm && admins(adm)];
+      ...qu, adm && admins(adm)];
   },
   async moi() {
     moi = await api('moi');
@@ -307,13 +317,7 @@ const PAGES = {
         h('section', { class: 'panneau' }, h('h2', {}, 'Dernières morts'), fil(j.morts, 'Aucune mort enregistrée.'), h('h2', {}, 'Dernières connexions'), j.sessions.length ? h('ul', { class: 'quetes' }, j.sessions.map(x => h('li', {}, h('span', {}, `${jourLong(x.debut)} à ${heure(x.debut)}`), h('span', { class: 'doux petit' }, x.fin ? duree((x.fin - x.debut) / 1000) : 'en cours')))) : h('p', { class: 'doux' }, 'Aucune connexion enregistrée.'))),
       e && h('div', { class: 'deux' }, h('section', { class: 'panneau' }, h('h2', {}, 'Inventaire'), objets(e.inventaire, 'Vide.')), h('section', { class: 'panneau' }, h('h2', {}, 'Coffre de l\'Ender'), objets(e.ender, 'Vide.')))];
   },
-  async quetes() {
-    const [d, l] = await Promise.all([api('quetes'), api('historique?types=quete')]), c = d.palma.commu;
-    return [h('div', {}, h('h1', {}, 'Quêtes'), h('p', { class: 'doux' }, 'Avancée de chaque équipe dans les neuf âges. Une quête finie est annoncée dans le jeu et sur Discord.')),
-      c && h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Quête communautaire de la semaine'), h('span', { class: 'nombre' }, `${nb(c.fait)}/${nb(c.objectif)}, ${nb(c.cagnotte)} Palmes à partager`)), jauge(c.fait, c.objectif, 'Quête communautaire')),
-      d.equipes.length ? h('div', { class: 'deux' }, d.equipes.map(x => h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, x.nom), h('span', { class: 'nombre' }, `${x.faites}/${x.total}`)), h('p', { class: 'doux' }, x.membres.join(', ')), chapitres(x)))) : h('p', { class: 'doux' }, 'Aucune quête terminée pour l\'instant.'),
-      h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Dernières quêtes terminées'), h('a', { href: '#historique/quete' }, 'Toutes')), fil(l.slice(0, 15), 'Aucune pour l\'instant.'))];
-  },
+  quetes() { return PAGES.membres(); }, // ancienne adresse
   async carte() {
     const [d, c, av] = await Promise.all([api('carte'), api('chunky'), api('monde-avant')]);
     return [h('div', {}, h('h1', {}, 'Monde'), h('p', { class: 'doux' }, 'Pré-génération, zones protégées, waystones et colonies. Coordonnées visibles par les admins seulement.')),
@@ -382,7 +386,7 @@ const PAGES = {
     const COL = [['temps', 'Temps de jeu', duree], ['morts', 'Morts', nb], ['monstres', 'Monstres tués', nb], ['joueursTues', 'Joueurs tués', nb], ['mines', 'Blocs minés', nb], ['fabriques', 'Objets fabriqués', nb], ['distance', 'Distance', km], ['vol', 'En vol', km], ['coffres', 'Coffres pillés', nb], ['dodos', 'Nuits', nb], ['sauts', 'Sauts', nb]];
     const zone = h('div', { class: 'defile' }); let tri = triStats;
     const dessiner = () => zone.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), COL.map(([k, n]) => h('th', { class: 'nombre', 'aria-sort': tri === k && 'descending' }, h('button', { onclick: () => { tri = triStats = k; dessiner(); } }, n))))),
-      h('tbody', {}, [...J].sort((a, b) => b[tri] - a[tri]).map((j, i) => h('tr', { class: j.uuid === moi.uuid && 'moi-ligne' }, h('td', {}, h('a', { class: 'joueur', href: '#joueur/' + j.uuid }, h('span', { class: 'doux nombre' }, i + 1), tete(j.nom), j.nom)), COL.map(([k, , f]) => h('td', { class: 'nombre' }, f(j[k]))))))));
+      h('tbody', {}, [...J].sort((a, b) => b[tri] - a[tri]).map((j, i) => h('tr', { class: j.uuid === moi.uuid && 'moi-ligne' }, h('td', {}, h('a', { class: 'joueur', href: versJoueur(j.uuid) }, h('span', { class: 'doux nombre' }, i + 1), tete(j.nom), j.nom)), COL.map(([k, , f]) => h('td', { class: 'nombre' }, f(j[k]))))))));
     dessiner();
     const record = (n, k, f) => { const b = [...J].sort((x, y) => y[k] - x[k])[0]; return b?.[k] > 0 && h('div', {}, h('dt', {}, n), h('dd', {}, `${b.nom}, ${f(b[k])}`)); };
     const fav = (n, x) => h('div', {}, h('dt', {}, n), h('dd', {}, x ? `${x.nom} (${nb(x.n)})` : 'Aucun'));
@@ -523,7 +527,7 @@ const PAGES = {
 
 let tour = 0, derniere = null;
 // Actualisation automatique : en secondes selon la page. Jamais pendant une saisie, une lecture dépliée ou une fenêtre ouverte.
-const RYTHME = { accueil: 15, membres: 15, historique: 15, console: 15, bot: 0 }; // les autres : 60, bot : jamais (formulaire)
+const RYTHME = { accueil: 15, membres: 30, historique: 15, console: 15, bot: 0 }; // les autres : 60, bot : jamais (formulaire)
 let triStats = 'temps', empreinte = '', vuA = 0;
 const signer = () => JSON.stringify([[...page.querySelectorAll('input, select, textarea')].map(e => e.type === 'checkbox' ? e.checked : e.value), [...page.querySelectorAll('details')].map(e => e.open), [...page.querySelectorAll('[aria-pressed]')].map(e => e.ariaPressed), derniere === 'accueil' ? 0 : [...page.querySelectorAll('*')].filter(e => !e.closest('.bulle')).length]);
 const occupee = () => document.hidden || !!document.querySelector('dialog[open], .bulle:not([hidden])') || !!page.querySelector('input:focus, select:focus, textarea:focus') || (!getSelection().isCollapsed && page.contains(getSelection().anchorNode));
@@ -542,7 +546,7 @@ function remplacer(contenu) { // garde la place dans la page, les tableaux et au
 async function afficher(auto) {
   auto = auto === true; vuA = Date.now();
   const [nom, sous] = location.hash.slice(1).split('/'), cle = Object.hasOwn(PAGES, nom) ? nom : 'accueil', numero = ++tour, change = cle !== derniere;
-  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (cle === 'joueur' ? 'membres' : cle) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (['joueur', 'moi', 'quetes'].includes(cle) ? 'membres' : cle) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (change) page.replaceChildren(h('p', { class: 'doux' }, 'Chargement…'));
   bandeau();
   try { const c = await PAGES[cle](sous); if (numero !== tour || (auto && (occupee() || signer() !== empreinte))) return; if (change) page.replaceChildren(...c.flat().filter(Boolean)); else remplacer(c.flat().filter(Boolean)); derniere = cle; if (change) scrollTo(0, 0); empreinte = signer(); }

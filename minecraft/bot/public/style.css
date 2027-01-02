@@ -31,7 +31,7 @@ label { display: grid; gap: .25rem; font-size: .9rem; color: var(--brume); }
 
 .barre { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1.5rem; padding: .5rem clamp(1rem, 3vw, 2.5rem); background: var(--nuit); border-bottom: 1px solid var(--trait); }
 .marque { display: flex; align-items: center; gap: .6rem; font-size: 1.3rem; font-weight: 700; color: var(--creme); text-decoration: none; }
-nav { display: flex; gap: .15rem; flex: 1; overflow-x: auto; scrollbar-width: none; }
+nav, nav > div { display: flex; gap: .15rem; } nav { flex: 1; overflow-x: auto; scrollbar-width: none; }
 nav a { color: var(--brume); text-decoration: none; padding: .55rem .8rem; border-radius: 6px; white-space: nowrap; font-weight: 550; }
 nav a:hover { color: var(--creme); }
 nav a[aria-current] { color: var(--or); background: var(--panneau); }
@@ -161,6 +161,7 @@ textarea { font: inherit; color: var(--creme); background: var(--nuit); border: 
 .serre { gap: 0 1.5rem; }
 .quetes li > :last-child.petit { white-space: normal; text-align: right; }
 @media (max-width: 1320px) { .barre { flex-wrap: wrap; gap: .25rem .75rem; } .moi { margin-left: auto; } nav { order: 3; flex: 1 0 100%; } }
-@media (min-width: 700px) { nav { flex-wrap: wrap; } } /* ordinateur : tout le menu visible, sur deux lignes au besoin */
+@media (min-width: 700px) { nav, nav > div { flex-wrap: wrap; } } /* ordinateur : une ligne, ou les pages des admins ensemble sur la deuxième ; téléphone : une ligne qui défile */
+#moi { color: var(--creme); text-decoration: none; } #moi:hover { color: var(--or); } .grand { font-size: 1.5rem; }
 .choix-objets { display: grid; gap: .35rem; margin-top: .5rem; max-height: 15rem; overflow: auto; }
 .choix-objets button { display: flex; flex-wrap: wrap; gap: .15rem .6rem; justify-content: space-between; text-align: left; }
