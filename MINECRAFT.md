@@ -16,6 +16,7 @@ Ne jamais les copier ici, dans Discord ou dans une conversation.
 |---|---|
 | Adresse de jeu | **`palma.gldigital.be`** (25565/tcp, DNS A → 57.131.167.23 ; `www.palma` aussi, redirigé vers `palma` sur le web ; `mc.gldigital.be` abandonné et retiré du DNS le 2026-12-23) ; chat vocal 24454/udp (Simple Voice Chat) |
 | VPS | **VPS03** : OVH VPS-3, 6 vCore / 12 Go / 100 Go NVMe, Debian 13, ~10,40 € HT/mois |
+| Plantage Ender IO | Ender IO 8.2.15 fait tomber le serveur 10 à 35 s après certains démarrages (`CapacitorBankNetwork.onMerged`, deux fois le 2027-01-01 au soir) : banque de condensateurs vers -4656 / 67 / 336. Corrigé par `mods-reglages/palma-correctif-1.0.0.jar` (Nehtars), serveur seulement. À retirer quand le pack aura un Ender IO avec leur PR 1524. Après ce plantage, Java reste bloqué : il faut `docker restart mc` |
 | Bascule en préparation | **VPS04** (`ssh vps04`, debian@37.114.51.126, AstrolNodes VPS 5 : Ryzen 9 7950X, 6 vCore / 12 Go / 173 Go, 26,99 €/mois) : copie complète du 2027-01-02, pour tester avant la bascule. Discord coupé (`docker-compose.override.yml` et `bot-essai.mjs`, à retirer à la bascule), vrai `.env` dans `~/env-officiel`. Le `docker-compose.yml`, `palma_menu.js` et `palma_quotidien.js` du dépôt sont ceux de VPS04 |
 | SSH | `ssh vps03` (debian@57.131.167.23, hôte `vps-cfac0fe2`), **par clé uniquement** (`C:\Users\lusty\.ssh\vps03_ed25519`) |
 | Dossier serveur | `~/minecraft/` sur le VPS |
