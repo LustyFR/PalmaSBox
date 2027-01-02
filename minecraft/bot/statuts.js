@@ -25,11 +25,12 @@ const PHRASES_NOUVEL_AN = [
   '🎆 Prépare le feu d\'artifice', '🧨 Cache les fusées des creepers', '🥂 Met le jus de pomme au frais', '🎉 Gonfle les ballons', '🕛 Surveille l\'horloge',
   '📝 Écrit ses bonnes résolutions', '🪩 Accroche la boule à facettes', '🎶 Répète le décompte', '✨ Distribue des paillettes', '💎 Souhaite santé, bonheur et diamants',
 ];
-let reste = [], saison = null;
+let reste = [], saison = null, choisies = null;
+export function choisirPhrases(l) { choisies = l; reste = []; } // liste du panel, ou null pour celles d'origine
 export function phraseSuivante() {
   const f = fete(), s = f ? f.titre : '';
   if (s !== saison) { saison = s; reste = []; } // la fête change : on n'attend pas la fin de la liste
   const theme = !f ? [] : f.noel ? PHRASES_NOEL : PHRASES_NOUVEL_AN;
-  if (!reste.length) reste = [...theme, ...theme, ...PHRASES].map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  if (!reste.length) reste = [...theme, ...theme, ...(choisies ?? PHRASES)].map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   return reste.pop();
 }

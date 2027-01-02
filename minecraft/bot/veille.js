@@ -28,7 +28,7 @@ export class Veille {
   }
   async tour(e) { await this.lag(e); await this.memoire(e); }
   async lag(e) {
-    if (!e.enLigne || e.tps == null) return;
+    if (REGLES.lag === false || !e.enLigne || e.tps == null) return;
     const n = this.maintenant();
     this.lents = e.tps < REGLES.tps && e.joueurs.length ? this.lents + 1 : 0; // sans joueur, un ralentissement ne gêne personne
     if (this.lents >= REGLES.mesures && !this.enLag && n - this.lagDit >= REGLES.reposLag) {

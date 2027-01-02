@@ -90,7 +90,7 @@ de 4 joueurs : impossible sur ce VPS, il en faudrait un de 16 Go ou plus. Ne pas
 ## 3. Bot Discord
 
 - **Tout le monde** : `/statut` `/joueurs` `/stats` `/meteo` `/chunky` `/previens-moi`
-- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/maj` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
+- **Admins** : `/sauvegarde` `/sauvegardes` `/redemarrer` `/arreter` `/demarrer` `/maj` `/commande` `/whitelist` `/annonce` `/kick` `/ban` `/deban` `/journal` `/performances`
 
 Admin = « Gérer le serveur » sur Discord, ou compte listé dans `DISCORD_ADMINS` de `docker-compose.yml` (LustyFR, Nehtars). Discord ne sait pas montrer
 une commande à une seule personne : elles sont visibles de tous, et le bot les refuse aux autres.
@@ -100,7 +100,7 @@ compléter à chaque nouvelle commande), annonces drôles d'arrivée, de départ
 
 **Retiré le 2026-12-23** (« tout est déjà dans le modpack ») : pseudos, cœurs, morts, flèches et vision nocturne en jeu. Le pack gère couleurs,
 équipes, joueurs et météo avec `/palma` (équipes vanilla `palma_*`, ne pas y toucher).
-**Volontairement absents** : arrêt du serveur, restauration de sauvegarde, `/carte` (« c'est null », ne pas la reproposer).
+**Volontairement absents** (Discord ; la restauration est sur le panel depuis le 2027-01-02) : restauration de sauvegarde, `/carte` (« c'est null », ne pas la reproposer).
 
 ---
 
@@ -130,6 +130,17 @@ derrière le Caddy de `mc-telechargement`, qui rejoint le réseau `minecraft_def
 - **Commandes tapées en jeu par un op** : `palma_reglages.js` écrit `[Admin] pseudo /commande` dans le journal, visible dans l'historique (admins). Exclus : messages privés, `/home`, `/back`, `/tpa`, etc.
 - Projet CurseForge : `palma`, **n° 1897115**, accepté et public depuis le 2026-12-27 (https://www.curseforge.com/minecraft/modpacks/palma). `CURSEFORGE_ID` et `PACK_FICHIER` (fichier installé) sont dans `.env`. La page est bloquée pour un robot, l'API par numéro répond depuis le VPS.
 - Secret Discord : `ssh -t vps03 ./minecraft/secret-panel.sh` (Lusty le tape). Redirection à déclarer chez Discord : `https://palma.gldigital.be/connexion/retour`.
+- **Arrêter / Démarrer** (2027-01-02) : panel, `/arreter`, `/demarrer`. Ferme `mc` et `mc-sauvegardes` par `bot-demandes.sh` ; refusé pendant une sauvegarde ou une mise à jour. `bot-etat/ferme.json` = fermé exprès. Reste fermé à 5 h ; une mise à jour automatique du pack le rouvre.
+- **Verrouiller** (`bot/verrou.js`, 2027-01-02) : l'admin coche les joueurs qui peuvent entrer, les autres sont expulsés par la boucle de 2 s du bot. Liste blanche intacte, état dans `bot-etat/verrou.json`. Bot arrêté = verrou sans effet jusqu'à son retour.
+- **Crashs** (`bot/crashs.js`, 2027-01-02) : rapports de `data/crash-reports` et arrêts anormaux gardés par `discord-notif.sh` dans `bot-etat/arrets/` (version du pack et fin du journal, 30 au plus). Mod suspect = premier mod dans la cause profonde. Bouton « Copier pour Claude Code ». Alerte dans « commandes ».
+- **Nouveautés** (`bot/nouveautes.js`) : pop-up montré une fois par compte. **Ajouter une entrée en haut de la liste à chaque changement du panel**, avec `admin: true` pour ce que les joueurs ne doivent pas voir.
+- **Bot Discord** (`bot/reglages.js`, 2027-01-02) : salons, messages actifs, alerte de lenteur et phrases de statut. Gardés dans `bot-etat/reglages-bot.json`, lus aussi par `discord.sh`. Sans ce fichier : salons de `docker-compose.yml`, tous les messages.
+- **Forcer une mise à jour** (2027-01-02) : lien CurseForge d'une version que la détection ne voit pas → `maj-palma.sh curseforge:NUMÉRO` (projet Palma seulement). Version plus ancienne que la dernière : `.maj-bloquee` retient la mise à jour automatique jusqu'à la publication suivante.
+- **Sauvegardes** : téléchargement par les admins, avec reprise, 2 à la fois au plus. Le fichier contient `server.properties`, donc le mot de passe RCON.
+- **Règles du jeu** : toutes les gamerules lues dans `level.dat` (mods compris). `playersSleepingPercentage` est réglé par `palma_quotidien.js`. La difficulté revient à celle de `docker-compose.yml` au redémarrage.
+- **Nouveau monde** (`monde.sh`, page Monde, 2027-01-02) : le monde est déplacé dans `~/minecraft/monde-avant/` (un seul, hors sauvegardes automatiques), jamais effacé sans demande. Repris dans le neuf : `datapacks/`, `serverconfig/`, règles du jeu (sauf `palmaIle`, `spawnRadius`, `playersSleepingPercentage`). « Revenir » échange les deux. **Restaurer une sauvegarde** (page Sauvegardes) passe par le même script : monde de l'archive seulement, décompressé serveur ouvert, monde actuel mis de côté. Si le neuf ne démarre pas, l'ancien revient seul (journal : `bot-etat/monde-echec.log`). 15 Go libres au moins. La pré-génération suit son monde.
+- **Performances** (`bot/systeme.js`, 2027-01-02) : processeur, mémoire de Java, mémoire et disque du VPS, temps par tick, TPS, gels. Une mesure toutes les 5 minutes dans `bot-etat/mesures.jsonl`, 30 jours. Gels = lignes « Can't keep up » du journal, sauf les 5 minutes après un démarrage.
+- Essais : `node --test minecraft/essais/panel.test.mjs`.
 - Retour en arrière : copie d'avant dans `~/avant-panel/`.
 
 ## 4. Réglages du monde
@@ -193,7 +204,7 @@ Dates à changer ensemble : `kubejs-reglages/palma_noel.js`, `bot/statuts.js` (`
 
 ### Fonctions du quotidien (depuis le 2026-12-24)
 **En jeu** (`kubejs-reglages/palma_quotidien.js`, réglages en haut du fichier) :
-- **Objets au sol** : nettoyage **toutes les 120 s** (`CYCLE`, demande de Lusty, 2026-12-28), annoncé les 10 dernières secondes ; seulement ce qui est au sol depuis 60 s ou plus, et rien n'est annoncé s'il n'y a rien à supprimer. En plus, à partir de 500, tous mondes réunis, suppression 60 s plus tard. Prévenu au-dessus de la barre d'objets (60 s avant, puis les 10 dernières secondes), jamais dans le chat. Ce qui est jeté après l'annonce reste. Aussi à la demande : panel, page Commandes, « Nettoyer les objets au sol » (`bot/objets.js` envoie `/nettoyerobjets`, même annonce, sans le seuil) ; qui et combien dans l'historique.
+- **Objets au sol** : nettoyage **toutes les 120 s** (`CYCLE`, demande de Lusty, 2026-12-28), annoncé les 10 dernières secondes ; seulement ce qui est au sol depuis 60 s ou plus, et rien n'est annoncé s'il n'y a rien à supprimer. En plus, à partir de 500, tous mondes réunis, suppression 10 s plus tard (`DELAI_OBJETS`, demande de Lusty, 2027-01-02). Prévenu au-dessus de la barre d'objets, chaque seconde, jamais dans le chat. Ce qui est jeté après l'annonce reste. Aussi à la demande : panel, page Commandes, « Nettoyer les objets au sol » (`bot/objets.js` envoie `/nettoyerobjets`, même annonce, sans le seuil) ; qui et combien dans l'historique.
 - **Absents** : 10 min sans rien faire, ou `/afk` (tout le monde, annoncé dans le chat, retour en bougeant ou en refaisant `/afk`) = pseudo gris foncé dans le Tab. Ils ne comptent plus pour dormir : le script baisse `playersSleepingPercentage` le temps qu'il faut, et garde la valeur normale dans `palma_sommeil` (`persistentData`). Absences et retours sont aussi annoncés sur Discord, dans « discussion », sans notification : le script écrit `[Absent] pseudo oui|non` dans le journal, le bot le lit. **Un absent ne peut pas mourir** (demande de Lusty, 2026-12-28) : aucun dégât, vide et `/kill` compris, monstres qui l'ignorent, faim et souffle figés. Il reste à sa place, pas en spectateur. Après `/afk`, il faut 5 s sans bouger pour être protégé (pas de fuite en plein combat) ; au retour, 3 s de répit. Étiquette `palma_abri` : retire la protection à la connexion si le serveur s'est arrêté net.
 - **`[item]`** (ou `[objet]`) dans le chat : montre l'objet en main, infobulle au survol. Le message n'est pas annulé, donc un joueur muet reste muet.
 - **`/voteredemarrage`** : accord de tous les présents en 60 s, sinon rien ; 15 min entre deux votes. Le script écrit `[Vote] pseudos` dans le journal, le bot prévient 30 s puis redémarre.

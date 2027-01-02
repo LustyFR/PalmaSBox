@@ -2,7 +2,7 @@
 // Elle ne tourne que quand personne ne joue : pause dès qu'un joueur arrive, reprise 2 minutes après le départ du dernier, aussi après un redémarrage.
 // Chunky remplit la mémoire de Java : pause quand elle sature (veille.js redémarre alors le serveur). Lancée à la main, elle va jusqu'au bout ; le programme de nuit garde sa durée.
 import fs from 'node:fs/promises';
-export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End', 'twilightforest:twilight_forest': 'Forêt du Crépuscule', 'palma:mine': 'Mine (/warp mine)' };
+export const MONDES = { 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End', 'twilightforest:twilight_forest': 'Forêt du Crépuscule', 'palma:mine': 'Mine (/warp mine)', 'aether:the_aether': 'Aether', 'the_bumblezone:the_bumblezone': 'Bumblezone', 'undergarden:undergarden': 'Undergarden', 'deeperdarker:otherside': 'Otherside', 'ad_astra:moon': 'Lune' };
 const refus = t => { throw Object.assign(new Error(t), { code: 400 }); };
 const entier = (v, min, max, nom) => { const n = Number(v); if (!Number.isInteger(n) || n < min || n > max) refus(`${nom} : un nombre entier de ${min} à ${max}.`); return n; };
 export const nbChunks = r => (2 * Math.ceil(r / 16) + 1) ** 2;
@@ -16,6 +16,13 @@ export class Chunky {
     this.d.file ??= []; // zones à faire l'une après l'autre, serveur vide : { monde, x, z, rayon }. Écrite à la main dans chunky.json, bot arrêté
     if (this.d.seance && !this.d.seance.auto) this.d.seance.fin = null; } // séance à la main d'avant le 2026-12-24 : elle avait une durée
   garder() { return fs.writeFile(this.fichier, JSON.stringify(this.d)); }
+  // Le monde change (panel, « Nouveau monde ») : la file et les zones finies suivent leur monde, le programme de nuit reste
+  async changerMonde(quoi) {
+    const f = `${this.fichier}.avant`, autre = quoi === 'retour' ? await fs.readFile(f, 'utf8').then(JSON.parse).catch(() => ({})) : {};
+    await fs.writeFile(f, JSON.stringify({ file: this.d.file, faites: this.d.faites }));
+    if (quoi === 'restaurer') autre.file = this.d.file; // même monde, plus tôt : la file reste à faire
+    Object.assign(this.d, { seance: null, file: autre.file ?? [], faites: autre.faites ?? [] }); await this.garder();
+  }
   async tache(monde) { // ce que Chunky a écrit à la pause, à l'arrêt ou à la fin
     const t = await fs.readFile(`${this.data}/config/chunky/tasks/${monde.replace(':', '/')}.properties`, 'utf8').catch(() => null); if (t === null) return null;
     const p = Object.fromEntries(t.split('\n').map(l => l.split('=')).filter(x => x.length === 2).map(x => x.map(y => y.trim())));

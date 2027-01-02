@@ -71,6 +71,7 @@ case "$1" in
     [ -n "$id" ] || exit 0
     srv=$(cf_serveur "$cf" "$id"); [ -n "$srv" ] || exit 0   # pack serveur pas encore validé : on repasse dans 10 min
     cf_a_jour "$nom" "$srv" && exit 0
+    [ "$id" = "$(cat .maj-bloquee 2>/dev/null)" ] && exit 0   # un admin a choisi une version plus ancienne (panel) : on attend la prochaine publication
     auto=$(env_lire MAJ_AUTO)
     [ "$auto" = non ] && exit 0
     # Mise à jour par le même chemin que /maj. 3 essais au plus par pack serveur (1 par heure), aucun de plus si le serveur n'a pas démarré avec elle.
