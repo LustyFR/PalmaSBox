@@ -8,9 +8,14 @@ function h(nom, props = {}, ...enfants) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') Object.assign(e.style, v); else e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...enfants.flat(9).filter(x => x != null && x !== false)); return e;
+  e.append(...enfants.flat(9).filter(x => x != null && x !== false));
+  if (/^(h[123]|button|legend)$/.test(nom) || (nom === 'a' && /\bbouton\b/.test(props?.class))) { const i = signe(e.firstChild?.nodeType === 3 ? e.firstChild.data : ''); if (i) e.prepend(i); }
+  return e;
 }
 function s(nom, attrs = {}, ...enfants) { const e = document.createElementNS('http://www.w3.org/2000/svg', nom); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); e.append(...enfants.flat().filter(x => x != null)); return e; }
+// Icône d'un texte connu de icones.js. « Succès (12) » et « TPS sur 24 h » prennent celle de « Succès » et « TPS ».
+const dessin = (nom, couleur) => s('svg', { class: 'ic' + (couleur ? ' t-' + couleur : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true' }, ICONES[nom].map(([g, a]) => s(g, a)));
+function signe(texte) { const c = [texte, texte.replace(/( \(| sur \d|, sur ).*$/, '')].find(x => Object.hasOwn(SENS, x)); return c && dessin(...SENS[c].split(' ')); }
 
 const nb = (n, d = 0) => (n ?? 0).toLocaleString('fr-BE', { maximumFractionDigits: d });
 const duree = sec => { const H = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return H ? `${H} h ${String(m).padStart(2, '0')}` : `${m} min`; };
@@ -154,7 +159,8 @@ function survol(svg, boite, W, n, position, contenu) {
   svg.addEventListener('pointerleave', () => { bulle.hidden = true; contenu(-1); });
   boite.append(bulle);
 }
-function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = 'var(--s1)', repere = null, aide = null }) {
+const TEINTES = { n: 'var(--s4)', mem: 'var(--s2)', cpu: 'var(--s3)', gels: 'var(--s5)', java: 'var(--or)', disque: 'var(--sable)' };
+function courbe(mesures, cle, { titre, max, unite = '', d = 0, couleur = TEINTES[cle] ?? 'var(--s1)', repere = null, aide = null }) {
   const l = mesures.filter(m => m[cle] != null);
   if (l.length < 2) return h('section', { class: 'panneau' }, h('h2', {}, titre), h('p', { class: 'doux' }, 'La courbe apparaît après une dizaine de minutes de mesures (une toutes les 5 minutes).'));
   const W = 560, H = 190, g = 34, b = 24, t0 = l[0].t, t1 = l.at(-1).t, haut = max ?? Math.max(1, ...l.map(m => m[cle])) ;
@@ -196,11 +202,18 @@ function tempsParJour(jours) {
 // ---------- Éléments communs ----------
 const jauge = (fait, total, nom) => h('div', { class: 'jauge', role: 'progressbar', 'aria-label': nom, 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': fait }, h('span', { style: { width: `${total ? fait / total * 100 : 0}%` } }));
 const OUTILS = [['meteo', 'Météo et heure'], ['chunky', 'Pré-génération de la carte'], ['performances', 'Performances par monde']];
+// Vert, orange ou rouge selon le temps de calcul, comme sur Discord
+const ETATS = [['circle-check', 'vert', 'Fluide'], ['circle-alert', 'orange', 'Proche de la limite'], ['triangle-alert', 'rouge', 'Trop lent']];
+function sante(texte) { const ms = texte?.match(/ ([\d.]+) ms/)?.[1]; if (!ms) return null; const [i, c, n] = ETATS[+ms < 40 ? 0 : +ms < 50 ? 1 : 2], e = dessin(i, c); e.removeAttribute('aria-hidden'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', n); return e; }
+function mondes(texte) {
+  const l = texte.split('\n').map(x => x.match(/^(.+) · ([\d.]+ TPS) · ([\d.]+ ms)$/)); if (!l.every(Boolean)) return h('p', {}, texte);
+  return h('ul', { class: 'mondes' }, l.map(([ligne, nom, tps, ms]) => h('li', {}, sante(ligne), h('span', {}, /^[a-z0-9_.-]+:/.test(nom) ? lisible(nom) : nom), h('span', { class: 'doux petit nombre' }, tps), h('span', { class: 'nombre' }, ms))));
+}
 const zonesOutils = new Map(); // gardées entre deux rafraîchissements de l'accueil
 function outils() {
   return h('div', { class: 'trois' }, OUTILS.filter(([nom]) => moi.admin || nom !== 'performances').map(([nom, titre]) => {
     const z = zonesOutils.get(nom) ?? h('div', { class: 'lignes' }, h('p', { class: 'doux' }, 'Lecture…')); zonesOutils.set(nom, z);
-    api('outil?nom=' + nom).then(o => z.replaceChildren(...[h('strong', {}, o.titre), o.texte && h('p', {}, o.texte), ...o.champs.map(c => h('p', {}, h('span', { class: 'doux' }, c.nom + ' : '), c.valeur)), o.note && h('p', { class: 'doux petit' }, o.note)].filter(Boolean))).catch(() => z.replaceChildren(h('p', { class: 'doux' }, 'Indisponible pour l\'instant.')));
+    api('outil?nom=' + nom).then(o => z.replaceChildren(...[h('strong', { class: 'intitule' }, signe(o.titre) ?? sante(o.titre), o.titre), o.texte && mondes(o.texte), ...o.champs.map(c => h('p', {}, h('span', { class: 'doux' }, c.nom + ' : '), c.valeur)), o.note && h('p', { class: 'doux petit' }, o.note)].filter(Boolean))).catch(() => z.replaceChildren(h('p', { class: 'doux' }, 'Indisponible pour l\'instant.')));
     return h('section', { class: 'panneau' }, h('h2', {}, titre), z);
   }));
 }
@@ -236,7 +249,7 @@ const lieux = (titre, l, vide) => [h('h3', {}, titre), l.length ? h('ul', { clas
 const objets = (l, vide) => l.length ? h('ul', { class: 'objets' }, l.map(o => h('li', { title: o.id }, o.nom, h('span', { class: 'doux nombre' }, ` × ${o.n}`)))) : h('p', { class: 'doux' }, vide);
 
 // ---------- Pages ----------
-const mesure = (nom, valeur, detail) => h('div', {}, h('span', { class: 'doux petit' }, nom), h('b', { class: 'nombre' }, valeur), h('span', { class: 'doux petit' }, detail));
+const mesure = (nom, valeur, detail) => h('div', {}, h('span', { class: 'doux petit intitule' }, signe(nom), nom), h('b', { class: 'nombre' }, valeur), h('span', { class: 'doux petit' }, detail));
 // Boutons du serveur selon son état, l'action principale en premier
 const serveur = e => [...(e.enLigne ? [['Sauvegarder', A.sauvegarde], ['Redémarrer', A.redemarrer], ['Arrêter', A.arreter]] : e.ferme ? [['Démarrer', A.demarrer]] : [['Redémarrer', A.redemarrer], ['Arrêter', A.arreter], ['Démarrer', A.demarrer]]),
   e.verrou ? ['Déverrouiller', A.deverrouiller] : ['Verrouiller', A.verrouiller], ['Mettre à jour le pack', A.maj]];
@@ -245,7 +258,7 @@ async function quetes() {
   const [d, l] = await Promise.all([api('quetes'), api('historique?types=quete')]), c = d.palma.commu;
   return [h('div', {}, h('h2', { class: 'grand' }, 'Quêtes'), h('p', { class: 'doux' }, 'Avancée de chaque équipe dans les neuf âges. Une quête finie est annoncée dans le jeu et sur Discord.')),
     c && h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Quête communautaire de la semaine'), h('span', { class: 'nombre' }, `${nb(c.fait)}/${nb(c.objectif)}, ${nb(c.cagnotte)} Palmes à partager`)), jauge(c.fait, c.objectif, 'Quête communautaire')),
-    d.equipes.length ? h('div', { class: 'deux' }, d.equipes.map(x => h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, x.nom), h('span', { class: 'nombre' }, `${x.faites}/${x.total}`)), h('p', { class: 'doux' }, x.membres.join(', ')), chapitres(x)))) : h('p', { class: 'doux' }, 'Aucune quête terminée pour l\'instant.'),
+    d.equipes.length ? h('div', { class: 'deux' }, d.equipes.map(x => h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, dessin('users', 'lagon'), x.nom), h('span', { class: 'nombre' }, `${x.faites}/${x.total}`)), h('p', { class: 'doux' }, x.membres.join(', ')), chapitres(x)))) : h('p', { class: 'doux' }, 'Aucune quête terminée pour l\'instant.'),
     h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Dernières quêtes terminées'), h('a', { href: '#historique/quete' }, 'Toutes')), fil(l.slice(0, 15), 'Aucune pour l\'instant.'))];
 }
 // Son propre nom ouvre son profil complet, avec le compte lié
@@ -268,7 +281,7 @@ const PAGES = {
         h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'En jeu'), h('a', { href: '#historique' }, 'Tout l\'historique')), fil(e.jeu, 'Rien pour l\'instant.')),
         !moi.admin ? courbe(e.mesures, 'n', { titre: 'Joueurs en ligne sur 24 h' }) : h('section', { class: 'panneau' }, h('div', { class: 'tete' }, h('h2', {}, 'Actions des admins'), h('a', { href: '#historique/admin' }, 'Toutes les actions')), fil(e.admin, 'Aucune action enregistrée pour l\'instant.'))),
       outils(),
-      h('div', { class: 'deux' }, courbe(e.mesures, 'tps', { titre: 'TPS sur 24 h', max: 20, d: 1 }), moi.admin && courbe(e.mesures, 'mem', { titre: 'Mémoire du VPS sur 24 h', max: Math.ceil(e.memTotale ?? 12), unite: ' Go', d: 1, couleur: 'var(--s2)' })),
+      h('div', { class: 'deux' }, courbe(e.mesures, 'tps', { titre: 'TPS sur 24 h', max: 20, d: 1 }), moi.admin && courbe(e.mesures, 'mem', { titre: 'Mémoire du VPS sur 24 h', max: Math.ceil(e.memTotale ?? 12), unite: ' Go', d: 1 })),
     ];
   },
   async membres() {
@@ -304,7 +317,7 @@ const PAGES = {
         h('p', { class: 'doux' }, [j.enLigne ? 'En ligne' : j.sessions[0]?.fin ? `Hors ligne, vu ${depuis(j.sessions[0].fin)}` : 'Hors ligne', j.equipe ? `équipe ${j.equipe.nom}` : 'sans équipe', p?.nomAge].filter(Boolean).join(', '))))),
       h('section', { class: 'mesures' }, mesure('Temps de jeu', duree((c['minecraft:play_time'] ?? 0) / 20), `${j.sessions.length} connexion${j.sessions.length > 1 ? 's' : ''} connue${j.sessions.length > 1 ? 's' : ''}`), mesure('Quêtes', `${j.quetes.faites}/${j.quetes.total}`, j.equipe?.membres.length > 1 ? 'Avec son équipe' : `${nb(j.quetes.faites / j.quetes.total * 100)} % du livre`), mesure('Succès', nb(j.succes.length), 'Hors recettes'), mesure('Palmes', p ? nb(p.solde) : 'Aucune', p?.nomAge ?? 'Pas encore d\'âge')),
       h('div', { class: 'deux' },
-        h('section', { class: 'panneau' }, h('h2', {}, 'État du personnage'), j.prive ? h('p', { class: 'doux' }, 'Vie, position et inventaire ne sont visibles que par le joueur et les admins.') : e ? h('dl', { class: 'records' }, [['Vie', `${nb(e.vie / 2, 1)} cœurs`], ['Faim', `${e.faim}/20`], ['Niveau', `${e.niveau} (${nb(e.xp)} XP)`], ['Mode', e.mode], ['Difficulté Apotheosis', e.palier ?? 'Inconnue'], ['Position', e.pos && pos(e)], ['Dernière mort', e.mort ? pos(e.mort) : 'Aucune']].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))) : h('p', { class: 'doux' }, 'Pas encore venu sur le serveur.'), e && h('p', { class: 'doux petit' }, `Enregistré ${depuis(e.date)}`)),
+        h('section', { class: 'panneau' }, h('h2', {}, 'État du personnage'), j.prive ? h('p', { class: 'doux' }, 'Vie, position et inventaire ne sont visibles que par le joueur et les admins.') : e ? h('dl', { class: 'records' }, [['Vie', `${nb(e.vie / 2, 1)} cœurs`], ['Faim', `${e.faim}/20`], ['Niveau', `${e.niveau} (${nb(e.xp)} XP)`], ['Mode', e.mode], ['Difficulté Apotheosis', e.palier ?? 'Inconnue'], ['Position', e.pos && pos(e)], ['Dernière mort', e.mort ? pos(e.mort) : 'Aucune']].map(([k, v]) => h('div', {}, h('dt', {}, signe(k), k), h('dd', {}, v)))) : h('p', { class: 'doux' }, 'Pas encore venu sur le serveur.'), e && h('p', { class: 'doux petit' }, `Enregistré ${depuis(e.date)}`)),
         h('section', { class: 'panneau' }, h('h2', {}, 'Missions'), p && (p.jour.length || p.semaine.length) ? [missions('Aujourd\'hui', p.jour), missions('Cette semaine', p.semaine)] : h('p', { class: 'doux' }, 'Aucune mission en cours.'))),
       j.competences.length > 0 && h('section', { class: 'panneau' }, h('h2', {}, 'Compétences'), h('div', { class: 'deux serre' }, j.competences.map(c => h('details', { class: 'chapitre' }, h('summary', {}, h('span', { class: 'nom' }, `${c.nom}, niveau ${c.niveau}`), h('span', { class: 'nombre doux' }, `${c.prises}/${c.total}`), jauge(c.prises, c.total, c.nom)), c.liste.length ? h('ul', { class: 'quetes' }, c.liste.map(x => h('li', {}, h('span', {}, x.nom), h('span', { class: 'doux petit' }, x.effet)))) : h('p', { class: 'doux' }, 'Aucune amélioration débloquée.'))))),
       e && h('div', { class: 'deux' },
@@ -388,14 +401,14 @@ const PAGES = {
     const dessiner = () => zone.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), COL.map(([k, n]) => h('th', { class: 'nombre', 'aria-sort': tri === k && 'descending' }, h('button', { onclick: () => { tri = triStats = k; dessiner(); } }, n))))),
       h('tbody', {}, [...J].sort((a, b) => b[tri] - a[tri]).map((j, i) => h('tr', { class: j.uuid === moi.uuid && 'moi-ligne' }, h('td', {}, h('a', { class: 'joueur', href: versJoueur(j.uuid) }, h('span', { class: 'doux nombre' }, i + 1), tete(j.nom), j.nom)), COL.map(([k, , f]) => h('td', { class: 'nombre' }, f(j[k]))))))));
     dessiner();
-    const record = (n, k, f) => { const b = [...J].sort((x, y) => y[k] - x[k])[0]; return b?.[k] > 0 && h('div', {}, h('dt', {}, n), h('dd', {}, `${b.nom}, ${f(b[k])}`)); };
-    const fav = (n, x) => h('div', {}, h('dt', {}, n), h('dd', {}, x ? `${x.nom} (${nb(x.n)})` : 'Aucun'));
+    const record = (n, k, f) => { const b = [...J].sort((x, y) => y[k] - x[k])[0]; return b?.[k] > 0 && h('div', {}, h('dt', {}, signe(n), n), h('dd', {}, `${b.nom}, ${f(b[k])}`)); };
+    const fav = (n, x) => h('div', {}, h('dt', {}, signe(n), n), h('dd', {}, x ? `${x.nom} (${nb(x.n)})` : 'Aucun'));
     return [h('div', {}, h('h1', {}, 'Statistiques'), h('p', { class: 'doux' }, 'Chiffres du monde actuel, enregistrés par Minecraft environ toutes les 5 minutes.')),
       h('section', { class: 'panneau' }, h('h2', {}, 'Classement'), J.length ? zone : h('p', { class: 'doux' }, 'Personne n\'a encore joué.')),
       tempsParJour(d.presences),
       h('section', { class: 'panneau' }, h('h2', {}, 'Records'), h('dl', { class: 'records' }, record('Grand voyageur', 'distance', km), record('Mineur de l\'extrême', 'mines', v => `${nb(v)} blocs`), record('Chasseur de monstres', 'monstres', v => `${nb(v)} tués`), record('Abonné au respawn', 'morts', v => `${nb(v)} mort${v > 1 ? 's' : ''}`), record('Artisan', 'fabriques', v => `${nb(v)} objets`), record('Poisson', 'nage', km), record('Oiseau', 'vol', km), record('Kangourou', 'sauts', v => `${nb(v)} sauts`))),
-      h('div', { class: 'deux' }, J.map(j => h('section', { class: 'panneau' }, h('h2', { class: 'joueur' }, tete(j.nom), j.nom), h('dl', { class: 'records' }, fav('Bloc le plus miné', j.blocFavori), fav('Monstre le plus tué', j.monstreFavori), fav('Objet le plus fabriqué', j.objetFavori), fav('Pire ennemi', j.tueur), h('div', {}, h('dt', {}, 'À pied'), h('dd', {}, km(j.aPied))), h('div', {}, h('dt', {}, 'Dégâts infligés et reçus'), h('dd', {}, `${nb(j.degatsDonnes)} et ${nb(j.degatsRecus)} cœurs`)))))),
-      h('div', { class: 'deux' }, courbe(d.mesures, 'n', { titre: 'Joueurs en ligne sur 30 jours' }), courbe(d.mesures, 'tps', { titre: 'TPS sur 30 jours', max: 20, d: 1, couleur: 'var(--s2)' }))];
+      h('div', { class: 'deux' }, J.map(j => h('section', { class: 'panneau' }, h('h2', { class: 'joueur' }, tete(j.nom), j.nom), h('dl', { class: 'records' }, fav('Bloc le plus miné', j.blocFavori), fav('Monstre le plus tué', j.monstreFavori), fav('Objet le plus fabriqué', j.objetFavori), fav('Pire ennemi', j.tueur), h('div', {}, h('dt', {}, signe('À pied'), 'À pied'), h('dd', {}, km(j.aPied))), h('div', {}, h('dt', {}, signe('Dégâts infligés et reçus'), 'Dégâts infligés et reçus'), h('dd', {}, `${nb(j.degatsDonnes)} et ${nb(j.degatsRecus)} cœurs`)))))),
+      h('div', { class: 'deux' }, courbe(d.mesures, 'n', { titre: 'Joueurs en ligne sur 30 jours' }), courbe(d.mesures, 'tps', { titre: 'TPS sur 30 jours', max: 20, d: 1 }))];
   },
   async historique(sous) {
     const FILTRES = [['', 'Tout'], ...(moi.admin ? [['admin', 'Admins']] : []), ['connexion,deconnexion', 'Connexions'], ['mort', 'Morts'], ['quete', 'Quêtes'], ['progres', 'Succès'], ...(moi.admin ? [['chat,discord', 'Chat']] : []), ['serveur', 'Serveur']];
@@ -501,7 +514,7 @@ const PAGES = {
     const telecharger = async x => { try { const u = URL.createObjectURL(new Blob([(await api('crash-complet?id=' + encodeURIComponent(x.id))).texte], { type: 'text/plain' })), a = h('a', { href: u, download: x.id }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); } catch (e) { avis(e.message, true); } };
     return [h('div', {}, h('h1', {}, 'Crashs'), h('p', { class: 'doux' }, l.length ? 'Les 20 derniers arrêts anormaux du serveur. « Copier pour Claude Code » prépare un message prêt à coller. Le mod suspect est une piste, pas une certitude.' : 'Aucun crash enregistré.')),
       l.map(x => h('section', { class: 'panneau crash' },
-        h('div', { class: 'tete' }, h('h2', {}, x.suspects.length ? `${x.suspects[0].nom}${x.suspects[0].version ? ` ${x.suspects[0].version}` : ''}` : x.rapport ? 'Aucun mod désigné' : x.description), h('div', { class: 'etiquettes' }, x.fois > 1 && h('span', { class: 'etiquette op' }, `Vu ${x.fois} fois`), !x.rapport && h('span', { class: 'etiquette' }, 'Sans rapport'))),
+        h('div', { class: 'tete' }, h('h2', {}, dessin('bug', 'rouge'), x.suspects.length ? `${x.suspects[0].nom}${x.suspects[0].version ? ` ${x.suspects[0].version}` : ''}` : x.rapport ? 'Aucun mod désigné' : x.description), h('div', { class: 'etiquettes' }, x.fois > 1 && h('span', { class: 'etiquette op' }, `Vu ${x.fois} fois`), !x.rapport && h('span', { class: 'etiquette' }, 'Sans rapport'))),
         h('p', { class: 'doux' }, [`${jourLong(x.t)} à ${heure(x.t)}`, x.pack && `Palma ${x.pack}`, x.joueurs != null && `${x.joueurs} joueur${x.joueurs > 1 ? 's' : ''} connecté${x.joueurs > 1 ? 's' : ''}`, x.monde, x.rapport && x.description].filter(Boolean).join(', ')),
         x.erreur && h('code', { lang: 'en' }, x.erreur), x.suspects.length > 1 && h('p', { class: 'doux petit' }, `Aussi dans l'erreur : ${x.suspects.slice(1).map(m => m.nom).join(', ')}`),
         h('div', { class: 'filtres' }, h('button', { class: 'principal', onclick: () => copier(x.texte, 'Copié. Colle-le dans Claude Code.') }, 'Copier pour Claude Code'), x.rapport && h('button', { onclick: () => telecharger(x) }, 'Télécharger le rapport complet')),
@@ -547,12 +560,14 @@ async function afficher(auto) {
   auto = auto === true; vuA = Date.now();
   const [nom, sous] = location.hash.slice(1).split('/'), cle = Object.hasOwn(PAGES, nom) ? nom : 'accueil', numero = ++tour, change = cle !== derniere;
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (['joueur', 'moi', 'quetes'].includes(cle) ? 'membres' : cle) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.body.dataset.page = cle;
   if (change) page.replaceChildren(h('p', { class: 'doux' }, 'Chargement…'));
   bandeau();
   try { const c = await PAGES[cle](sous); if (numero !== tour || (auto && (occupee() || signer() !== empreinte))) return; if (change) page.replaceChildren(...c.flat().filter(Boolean)); else remplacer(c.flat().filter(Boolean)); derniere = cle; if (change) scrollTo(0, 0); empreinte = signer(); }
   catch (e) { if (numero === tour && !auto) page.replaceChildren(h('h1', {}, 'Page indisponible'), h('p', { class: 'doux' }, e.message), h('div', {}, h('button', { onclick: afficher }, 'Réessayer'))); }
 }
 addEventListener('hashchange', () => { derniere = null; afficher(); });
+for (const a of document.querySelectorAll('nav a, #nouveautes')) a.prepend(signe(a.textContent) ?? '');
 $('#sortir').addEventListener('click', async () => { await api('deconnexion', {}).catch(() => {}); location.href = '/'; });
 async function demarrer() {
   try { moi = await api('moi'); } catch (e) { page.replaceChildren(h('p', {}, e.message)); return; }
