@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { regrouper, parJoueurs } from './systeme.js';
+import { nomCreature, nomsDesStats, chercherObjets } from './noms.js';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 
@@ -90,13 +91,15 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     async joueur(s, p) {
       const u = p.get('uuid') ?? ''; if (!/^[0-9a-f-]{36}$/.test(u)) throw Object.assign(new Error('Joueur inconnu.'), { code: 404 });
       const f = await monde.fiche(u, historique, (await etatServeur()).joueurs); if (!f) throw Object.assign(new Error('Joueur inconnu.'), { code: 404 });
+      if (f.stats) f.noms = nomsDesStats(f.stats);
       return s.admin || s.uuid === u ? f : { ...f, etat: null, prive: true }; // position, vie et inventaire : au joueur et aux admins seulement
     },
+    objets: (s, p) => chercherObjets((p.get('texte') ?? '').slice(0, 60)),
     crashs: () => crashs.lister(),
     'monde-avant': () => fs.readFile(`${etat}/monde-avant.json`, 'utf8').then(JSON.parse).catch(() => null), // écrit par monde.sh
     async performances(s, p) { // mesures prises toutes les 5 minutes, gardées 30 jours
       const jours = { 1: 1, 7: 7, 30: 30 }[p.get('jours')] ?? 1, l = historique.mesures.filter(m => m.t > Date.now() - jours * 864e5), jour = historique.mesures.filter(m => m.t > Date.now() - 864e5);
-      if (!cacheEntites || Date.now() - cacheEntites.t > 60000) cacheEntites = { t: Date.now(), l: [...(await rcon('neoforge entity list').catch(() => '')).replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*(\d+): ([a-z0-9_.-]+:[a-z0-9_./-]+)/gm)].map(m => ({ n: +m[1], nom: m[2] })) };
+      if (!cacheEntites || Date.now() - cacheEntites.t > 60000) cacheEntites = { t: Date.now(), l: [...(await rcon('neoforge entity list').catch(() => '')).replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*(\d+): ([a-z0-9_.-]+:[a-z0-9_./-]+)/gm)].map(m => ({ n: +m[1], id: m[2], nom: nomCreature(m[2]) })) };
       const e = await etatServeur();
       return { jours, points: regrouper(l), joueurs: parJoueurs(l), derniere: historique.mesures.at(-1) ?? null, gels: { n: jour.reduce((a, m) => a + (m.gels ?? 0), 0), max: Math.max(0, ...jour.map(m => m.gelMax ?? 0)) },
         mondes: (e.mondes ?? []).slice(0, 8), memTotale: e.memTotale ?? null, memUtilisee: e.memUtilisee ?? null, tps: e.tps, mspt: e.mspt, enLigne: e.enLigne, entites: cacheEntites.l.slice(0, 12), ...await systeme?.maintenant() };

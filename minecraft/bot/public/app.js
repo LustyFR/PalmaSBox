@@ -29,12 +29,22 @@ async function api(chemin, corps) {
 }
 let minuterieAvis;
 function avis(texte, faute) { clearTimeout(minuterieAvis); $('#avis').replaceChildren(h('div', { class: faute && 'faute' }, texte)); minuterieAvis = setTimeout(() => $('#avis').replaceChildren(), 7000); }
+// Choix d'un objet par son nom. Un identifiant écrit en entier (minecraft:diamond) marche aussi.
+function champObjet(c) {
+  const id = h('input', { type: 'hidden', name: c.cle }), liste = h('div', { class: 'choix-objets', 'aria-live': 'polite' }); let att, num = 0;
+  const choisir = o => { id.value = o.id; champ.value = o.nom; champ.setCustomValidity(''); liste.replaceChildren(h('p', { class: 'doux petit' }, `Choisi : ${o.nom} (${o.id})`)); champ.focus(); };
+  const chercher = async () => { const n = ++num, texte = champ.value.trim(); if (texte.length < 2) return liste.replaceChildren();
+    try { const l = await api('objets?texte=' + encodeURIComponent(texte)); if (n !== num) return;
+      liste.replaceChildren(...(l.length ? l.map(o => h('button', { type: 'button', title: o.id, onclick: () => choisir(o) }, o.nom, h('span', { class: 'doux petit' }, o.id))) : [h('p', { class: 'doux petit' }, 'Aucun objet à ce nom.')])); } catch (e) { avis(e.message, true); } };
+  const champ = h('input', { type: 'text', required: true, maxlength: 100, autocomplete: 'off', placeholder: 'diamant', oninput: () => { const entier = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(champ.value.trim()); num++; id.value = entier ? champ.value.trim() : ''; champ.setCustomValidity(entier ? '' : 'Choisis un objet dans la liste.'); clearTimeout(att); att = setTimeout(chercher, 250); } });
+  return h('div', {}, h('label', {}, c.nom, champ), id, liste);
+}
 function demander({ titre, texte, bouton, danger, champs = [] }) {
   const d = $('#dialogue'), oui = d.querySelector('[value=oui]');
   d.querySelector('h2').textContent = titre; d.querySelector('p').textContent = texte ?? ''; d.querySelector('p').hidden = !texte;
-  d.querySelector('.champs').replaceChildren(...champs.map(c => c.cases ? h('fieldset', { class: 'cases' }, h('legend', {}, c.nom), c.cases.map(([v, n, mis]) => h('label', {}, h('input', { type: 'checkbox', name: c.cle, value: v, checked: mis }), n))) : h('label', {}, c.nom, c.choix ? h('select', { name: c.cle }, Object.entries(c.choix).map(([v, n]) => h('option', { value: v, selected: v === c.valeur }, n))) : h('input', { name: c.cle, type: c.type ?? 'text', value: c.valeur ?? '', required: c.requis, maxlength: c.max, pattern: c.motif, title: c.aide, placeholder: c.exemple, autocomplete: 'off' }))));
+  d.querySelector('.champs').replaceChildren(...champs.map(c => c.objet ? champObjet(c) : c.cases ? h('fieldset', { class: 'cases' }, h('legend', {}, c.nom), c.cases.map(([v, n, mis]) => h('label', {}, h('input', { type: 'checkbox', name: c.cle, value: v, checked: mis }), n))) : h('label', {}, c.nom, c.choix ? h('select', { name: c.cle }, Object.entries(c.choix).map(([v, n]) => h('option', { value: v, selected: v === c.valeur }, n))) : h('input', { name: c.cle, type: c.type ?? 'text', value: c.valeur ?? '', required: c.requis, maxlength: c.max, pattern: c.motif, title: c.aide, placeholder: c.exemple, autocomplete: 'off' }))));
   oui.textContent = bouton; oui.className = 'principal' + (danger ? ' danger' : '');
-  d.returnValue = ''; d.showModal(); (d.querySelector('input, select') ?? d.querySelector('[value=non]')).focus();
+  d.returnValue = ''; d.showModal(); (d.querySelector('input:not([type=hidden]), select') ?? d.querySelector('[value=non]')).focus();
   return new Promise(ok => d.addEventListener('close', () => { const f = new FormData(d.querySelector('form')); ok(d.returnValue === 'oui' ? { ...Object.fromEntries(f), ...Object.fromEntries(champs.filter(c => c.cases).map(c => [c.cle, f.getAll(c.cle)])) } : null); }, { once: true }));
 }
 // Admins du panel : la liste, et la recherche d'un membre du Discord à nommer
@@ -201,17 +211,17 @@ const NOMS = { 'minecraft:play_time': ['Temps de jeu', v => duree(v / 20)], 'min
   'lootr:looted_stat': ['Coffres pillés'], 'waystones:waystone_activated': ['Waystones activées'], 'littlejoys:dig_spots': ['Lieux de fouille trouvés'], 'littlejoys:gold_rushes': ['Ruées vers l\'or'] };
 const TRAJETS = { walk: 'À pied', sprint: 'En courant', crouch: 'Accroupi', swim: 'À la nage', walk_under_water: 'Sous l\'eau', walk_on_water: 'Sur l\'eau', fly: 'En vol', aviate: 'En élytres', climb: 'En grimpant', fall: 'En chute', horse: 'À cheval', boat: 'En bateau', minecart: 'En wagonnet', pig: 'À dos de cochon', strider: 'À dos d\'arpenteur' };
 const lisible = id => id.replace(/^[^:]*:/, '').replace(/[_/]/g, ' ').replace(/^./, c => c.toUpperCase());
-function ligneStat(cat, id, v) {
-  if (cat !== 'minecraft:custom') return { nom: lisible(id), v, texte: nb(v) };
+function ligneStat(cat, id, v, noms) {
+  if (cat !== 'minecraft:custom') return { nom: noms?.[cat]?.[id] ?? lisible(id), v, texte: nb(v) };
   const tr = id.match(/^minecraft:(\w+)_one_cm$/)?.[1]; if (tr) return { nom: `Distance : ${(TRAJETS[tr] ?? lisible(tr)).toLowerCase()}`, v, texte: v >= 1e5 ? `${nb(v / 1e5, 1)} km` : `${nb(v / 100)} m` };
   const [nom, f] = NOMS[id] ?? [lisible(id)]; return { nom, v, texte: (f ?? nb)(v) };
 }
-function toutesLesStats(stats) {
+function toutesLesStats(stats, noms) {
   const CAT = [['minecraft:custom', 'Général'], ['minecraft:mined', 'Blocs minés'], ['minecraft:crafted', 'Fabriqués'], ['minecraft:used', 'Utilisés'], ['minecraft:picked_up', 'Ramassés'], ['minecraft:dropped', 'Jetés'], ['minecraft:broken', 'Outils cassés'], ['minecraft:killed', 'Créatures tuées'], ['minecraft:killed_by', 'Tué par']].filter(([c]) => stats[c]);
   if (!CAT.length) return h('section', { class: 'panneau' }, h('h2', {}, 'Toutes les statistiques'), h('p', { class: 'doux' }, 'Ce joueur n\'a pas encore joué.'));
   let cat = CAT[0][0], q = '', tout = false; const zone = h('div', {});
   const dessiner = () => {
-    const l = Object.entries(stats[cat]).filter(([id, v]) => id !== 'minecraft:air' && v > 0).map(([id, v]) => ligneStat(cat, id, v)).filter(x => x.nom.toLowerCase().includes(q)).sort((a, b) => cat === 'minecraft:custom' ? a.nom.localeCompare(b.nom) : b.v - a.v);
+    const l = Object.entries(stats[cat]).filter(([id, v]) => id !== 'minecraft:air' && v > 0).map(([id, v]) => ligneStat(cat, id, v, noms)).filter(x => x.nom.toLowerCase().includes(q)).sort((a, b) => cat === 'minecraft:custom' ? a.nom.localeCompare(b.nom) : b.v - a.v);
     const n = tout ? l.length : 24;
     zone.replaceChildren(h('p', { class: 'doux petit' }, cat === 'minecraft:custom' ? `${l.length} statistiques` : `${l.length} sortes, ${nb(l.reduce((a, x) => a + x.v, 0))} au total`), h('dl', { class: 'colonnes' }, l.slice(0, n).map(x => h('div', {}, h('dt', {}, x.nom), h('dd', { class: 'nombre' }, x.texte)))));
     if (l.length > n) zone.append(h('button', { onclick: () => { tout = true; dessiner(); } }, `Voir les ${l.length}`));
@@ -291,7 +301,7 @@ const PAGES = {
         h('section', { class: 'panneau' }, h('h2', {}, 'Nutrition'), e.nutrition.length ? e.nutrition.map(n => h('div', { class: 'mission' }, h('span', {}, n.nom), h('span', { class: 'nombre doux' }, `${n.v} %`), jauge(n.v, 100, n.nom))) : h('p', { class: 'doux' }, 'Pas encore de données.')),
         h('section', { class: 'panneau' }, h('h2', {}, 'Lieux'), lieux('Maisons', e.maisons, 'Aucune. En jeu : /sethome'), lieux('Waystones posées', e.waystones, 'Aucune.'), lieux('Dernières morts', e.tombes.map(x => ({ ...x, nom: `${dateCourte(x.t)} à ${heure(x.t)}, ${x.objets} objets, ${x.xp} XP` })), 'Aucune mort.'))),
       h('section', { class: 'panneau' }, h('h2', {}, 'Quêtes par âge'), chapitres(j.quetes)),
-      toutesLesStats(j.stats), tempsParJour(j.presences),
+      toutesLesStats(j.stats, j.noms), tempsParJour(j.presences),
       h('div', { class: 'deux' },
         h('section', { class: 'panneau' }, h('h2', {}, `Succès (${j.succes.length})`), h('div', { class: 'defilant' }, fil(j.succes.map(x => ({ type: 'progres', t: x.t, titre: x.nom, mod: x.mod })), 'Aucun succès pour l\'instant.', x => `${dateCourte(x.t)} ${heure(x.t)}`))),
         h('section', { class: 'panneau' }, h('h2', {}, 'Dernières morts'), fil(j.morts, 'Aucune mort enregistrée.'), h('h2', {}, 'Dernières connexions'), j.sessions.length ? h('ul', { class: 'quetes' }, j.sessions.map(x => h('li', {}, h('span', {}, `${jourLong(x.debut)} à ${heure(x.debut)}`), h('span', { class: 'doux petit' }, x.fin ? duree((x.fin - x.debut) / 1000) : 'en cours')))) : h('p', { class: 'doux' }, 'Aucune connexion enregistrée.'))),
@@ -325,7 +335,7 @@ const PAGES = {
     const J = [['Soigner', () => cmd(`effect give ${cible.value} minecraft:instant_health 1 10`)], ['Nourrir', () => cmd(`effect give ${cible.value} minecraft:saturation 1 19`)], ['Vision nocturne 10 min', () => cmd(`effect give ${cible.value} minecraft:night_vision 600 0 true`)], ['Retirer les effets', () => cmd(`effect clear ${cible.value}`)],
       ['Téléporter au spawn', () => cmd(`execute as ${cible.value} in minecraft:overworld run tp @s 2.5 264 27.5`, { titre: `Téléporter ${nomCible()} au spawn ?`, bouton: 'Téléporter' })],
       ['Téléporter vers un joueur', avec(enJeu, PERSONNE, async () => { const r = await demander({ titre: `Téléporter ${nomCible()}`, bouton: 'Téléporter', champs: [parmi('Vers quel joueur', enJeu)] }); if (r) cmd(`tp ${cible.value} ${r.pseudo}`); })],
-      ['Donner un objet', async () => { const r = await demander({ titre: `Donner un objet à ${nomCible()}`, bouton: 'Donner', champs: [{ cle: 'objet', nom: 'Identifiant de l\'objet', requis: true, max: 100, motif: '[a-z0-9_.:/\\-]+', exemple: 'minecraft:diamond', aide: 'Par exemple minecraft:diamond' }, { cle: 'n', nom: 'Quantité (1 si vide)', max: 4, motif: '[0-9]*', aide: 'Un nombre' }] }); if (r) cmd(`give ${cible.value} ${r.objet} ${r.n || 1}`); }],
+      ['Donner un objet', async () => { const r = await demander({ titre: `Donner un objet à ${nomCible()}`, bouton: 'Donner', champs: [{ cle: 'objet', nom: 'Objet', objet: true }, { cle: 'n', nom: 'Quantité (1 si vide)', max: 4, motif: '[0-9]*', aide: 'Un nombre' }] }); if (r) cmd(`give ${cible.value} ${r.objet} ${r.n || 1}`); }],
       ['Donner des niveaux', async () => { const r = await demander({ titre: `Donner des niveaux à ${nomCible()}`, bouton: 'Donner', champs: [{ cle: 'n', nom: 'Niveaux', requis: true, max: 3, motif: '[0-9]+', aide: 'Un nombre' }] }); if (r) cmd(`xp add ${cible.value} ${r.n} levels`); }],
       ['Mode survie', () => cmd(`gamemode survival ${cible.value}`)], ['Mode créatif', () => cmd(`gamemode creative ${cible.value}`, { titre: `Passer ${nomCible()} en créatif ?`, bouton: 'Passer en créatif', danger: true })]];
     const W = [['Matin', 'time set day'], ['Nuit', 'time set night'], ['Beau temps', 'weather clear'], ['Pluie', 'weather rain'], ['Orage', 'weather thunder'],
@@ -370,8 +380,8 @@ const PAGES = {
   async stats() {
     const d = await api('stats'), J = d.joueurs, km = x => `${nb(x, 1)} km`;
     const COL = [['temps', 'Temps de jeu', duree], ['morts', 'Morts', nb], ['monstres', 'Monstres tués', nb], ['joueursTues', 'Joueurs tués', nb], ['mines', 'Blocs minés', nb], ['fabriques', 'Objets fabriqués', nb], ['distance', 'Distance', km], ['vol', 'En vol', km], ['coffres', 'Coffres pillés', nb], ['dodos', 'Nuits', nb], ['sauts', 'Sauts', nb]];
-    const zone = h('div', { class: 'defile' }); let tri = 'temps';
-    const dessiner = () => zone.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), COL.map(([k, n]) => h('th', { class: 'nombre', 'aria-sort': tri === k && 'descending' }, h('button', { onclick: () => { tri = k; dessiner(); } }, n))))),
+    const zone = h('div', { class: 'defile' }); let tri = triStats;
+    const dessiner = () => zone.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), COL.map(([k, n]) => h('th', { class: 'nombre', 'aria-sort': tri === k && 'descending' }, h('button', { onclick: () => { tri = triStats = k; dessiner(); } }, n))))),
       h('tbody', {}, [...J].sort((a, b) => b[tri] - a[tri]).map((j, i) => h('tr', { class: j.uuid === moi.uuid && 'moi-ligne' }, h('td', {}, h('a', { class: 'joueur', href: '#joueur/' + j.uuid }, h('span', { class: 'doux nombre' }, i + 1), tete(j.nom), j.nom)), COL.map(([k, , f]) => h('td', { class: 'nombre' }, f(j[k]))))))));
     dessiner();
     const record = (n, k, f) => { const b = [...J].sort((x, y) => y[k] - x[k])[0]; return b?.[k] > 0 && h('div', {}, h('dt', {}, n), h('dd', {}, `${b.nom}, ${f(b[k])}`)); };
@@ -388,19 +398,19 @@ const PAGES = {
     let types = ['admin', 'quete'].includes(sous) ? sous : '', joueur = '', texte = '', liste = [], demande = 0;
     const zone = h('section', { class: 'panneau' }), suite = h('button', { onclick: () => charger(true) }, 'Voir plus ancien');
     const boutons = FILTRES.map(([v, n]) => h('button', { 'aria-pressed': String(v === types), onclick: ev => { types = v; boutons.forEach(b => b.setAttribute('aria-pressed', String(b === ev.currentTarget))); charger(); } }, n));
-    async function charger(plus) {
+    async function charger(plus, discret) {
       const numero = ++demande;
       try {
         const l = await api('historique?' + new URLSearchParams({ types, joueur, texte, avant: plus ? liste.at(-1).t : '' })); if (numero !== demande) return;
         liste = plus ? [...liste, ...l] : l; suite.hidden = l.length < 60;
         const jours = Map.groupBy ? [...Map.groupBy(liste, e => jourLong(e.t))] : Object.entries(liste.reduce((o, e) => { (o[jourLong(e.t)] ??= []).push(e); return o; }, {}));
         zone.replaceChildren(...(liste.length ? jours.flatMap(([j, x]) => [h('h2', { class: 'jour' }, j), fil(x, '', e => heure(e.t))]) : [h('p', { class: 'doux' }, 'Rien ne correspond à ces filtres.')]));
-      } catch (e) { avis(e.message, true); }
+      } catch (e) { if (!discret) avis(e.message, true); }
     }
     let att; const noms = (await api('membres')).map(m => m.nom);
-    await charger();
+    await charger(); zone.actualiser = () => liste.length <= 60 && charger(false, true); // pas pendant la lecture d'anciennes pages
     return [h('div', {}, h('h1', {}, 'Historique'), h('p', { class: 'doux' }, moi.admin ? 'Ce qui se passe en jeu et tout ce que font les admins, depuis Discord, le jeu ou ce panel.' : 'Ce qui se passe sur le serveur.')),
-      h('div', { class: 'filtres' }, boutons, h('select', { 'aria-label': 'Joueur', onchange: e => { joueur = e.target.value; charger(); } }, h('option', { value: '' }, 'Tous les joueurs'), noms.map(n => h('option', {}, n))), h('input', { type: 'search', 'aria-label': 'Rechercher', placeholder: 'Rechercher', maxlength: 60, oninput: e => { texte = e.target.value; clearTimeout(att); att = setTimeout(charger, 300); } })), zone, suite];
+      h('div', { class: 'filtres' }, boutons, h('select', { 'aria-label': 'Joueur', onchange: e => { joueur = e.target.value; charger(); } }, h('option', { value: '' }, 'Tous les joueurs'), noms.map(n => h('option', {}, n))), h('input', { type: 'search', 'aria-label': 'Rechercher', placeholder: 'Rechercher', maxlength: 60, oninput: e => { texte = e.target.value; clearTimeout(att); att = setTimeout(() => charger(), 300); } })), zone, suite];
   },
   async sauvegardes() {
     const l = await api('sauvegardes');
@@ -480,7 +490,7 @@ const PAGES = {
         courbe(P, 'disque', { titre: `Disque utilisé ${periode}`, max: Math.ceil(d.disqueTotal ?? 100), unite: ' Go', d: 1 })),
       h('section', { class: 'panneau' }, h('h2', {}, `Selon le nombre de joueurs, ${periode}`), d.joueurs.length ? h('div', { class: 'defile' }, h('table', {}, h('thead', {}, h('tr', {}, ['Joueurs', 'Heures mesurées', 'Calcul habituel', 'Dans les pires moments', 'Gels par heure'].map(x => h('th', { class: 'nombre' }, x)))), h('tbody', {}, d.joueurs.map(x => h('tr', {}, [nb(x.n), nb(x.heures, 1), `${nb(x.ms, 1)} ms`, `${nb(x.msHaut, 1)} ms`, x.gels == null ? '?' : nb(x.gels, 1)].map(y => h('td', { class: 'nombre' }, y))))))) : h('p', { class: 'doux' }, 'Pas encore de mesure.')),
       h('div', { class: 'deux' }, h('section', { class: 'panneau' }, h('h2', {}, 'Mondes les plus lourds maintenant'), d.mondes.length ? h('table', {}, h('tbody', {}, d.mondes.map(x => h('tr', {}, h('td', {}, x.nom), h('td', { class: 'nombre' }, `${nb(x.ms, 1)} ms`))))) : h('p', { class: 'doux' }, 'Le serveur ne répond pas.')),
-        h('section', { class: 'panneau' }, h('h2', {}, 'Entités les plus nombreuses'), h('p', { class: 'doux petit' }, 'Dans l\'Overworld, en ce moment.'), d.entites.length ? h('table', {}, h('tbody', {}, d.entites.map(x => h('tr', {}, h('td', {}, x.nom.replace('minecraft:', '')), h('td', { class: 'nombre' }, nb(x.n)))))) : h('p', { class: 'doux' }, 'Liste indisponible.')))];
+        h('section', { class: 'panneau' }, h('h2', {}, 'Entités les plus nombreuses'), h('p', { class: 'doux petit' }, 'Dans l\'Overworld, en ce moment.'), d.entites.length ? h('table', {}, h('tbody', {}, d.entites.map(x => h('tr', {}, h('td', { title: x.id }, x.nom), h('td', { class: 'nombre' }, nb(x.n)))))) : h('p', { class: 'doux' }, 'Liste indisponible.')))];
   },
   async crashs() {
     const l = await api('crashs');
@@ -497,9 +507,10 @@ const PAGES = {
     const ecran = h('div', { class: 'terminal', tabindex: 0, role: 'log', 'aria-label': 'Journal du serveur' }), champ = h('input', { name: 'texte', autocomplete: 'off', spellcheck: 'false', maxlength: 1000, required: true, placeholder: 'time set day' });
     let erreurs = false; const passees = []; let rang = 0;
     const bas = () => { ecran.scrollTop = ecran.scrollHeight; };
-    const lire = async () => { try { const l = await api('journal' + (erreurs ? '?erreurs=1' : '')); ecran.replaceChildren(...l.map(x => h('div', { class: /\/(ERROR|FATAL)\]/.test(x) ? 'faute' : /\/WARN\]/.test(x) && 'attention' }, x))); if (!l.length) ecran.append('Rien à signaler.'); bas(); } catch (e) { avis(e.message, true); } };
+    const lire = async discret => { try { const l = await api('journal' + (erreurs ? '?erreurs=1' : '')); ecran.replaceChildren(...l.map(x => h('div', { class: /\/(ERROR|FATAL)\]/.test(x) ? 'faute' : /\/WARN\]/.test(x) && 'attention' }, x))); if (!l.length) ecran.append('Rien à signaler.'); bas(); } catch (e) { if (discret !== true) avis(e.message, true); } };
+    let tapee = 0; ecran.actualiser = () => Date.now() - tapee > 60000 && ecran.scrollHeight - ecran.scrollTop - ecran.clientHeight < 40 && lire(true); // laisse lire une réponse, ou plus haut dans le journal
     champ.addEventListener('keydown', e => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); rang = Math.max(0, Math.min(passees.length, rang + (e.key === 'ArrowUp' ? -1 : 1))); champ.value = passees[rang] ?? ''; });
-    const envoyer = async ev => { ev.preventDefault(); const texte = champ.value.trim().replace(/^\//, ''); if (!texte) return; champ.value = ''; rang = passees.push(texte);
+    const envoyer = async ev => { ev.preventDefault(); const texte = champ.value.trim().replace(/^\//, ''); if (!texte) return; champ.value = ''; rang = passees.push(texte); tapee = Date.now();
       if (/^(stop|ban|ban-ip|kill|clear|op|deop|whitelist off|kubejs)\b/.test(texte) && !await demander({ titre: 'Lancer cette commande ?', texte: `/${texte}`, bouton: 'Lancer', danger: true })) return;
       ecran.append(h('div', { class: 'tape' }, `> ${texte}`)); bas();
       try { ecran.append(h('div', {}, (await api('action', { action: 'commande', texte })).texte)); } catch (e) { ecran.append(h('div', { class: 'faute' }, e.message)); } bas(); };
@@ -511,16 +522,33 @@ const PAGES = {
 };
 
 let tour = 0, derniere = null;
-async function afficher() {
+// Actualisation automatique : en secondes selon la page. Jamais pendant une saisie, une lecture dépliée ou une fenêtre ouverte.
+const RYTHME = { accueil: 15, membres: 15, historique: 15, console: 15, bot: 0 }; // les autres : 60, bot : jamais (formulaire)
+let triStats = 'temps', empreinte = '', vuA = 0;
+const signer = () => JSON.stringify([[...page.querySelectorAll('input, select, textarea')].map(e => e.type === 'checkbox' ? e.checked : e.value), [...page.querySelectorAll('details')].map(e => e.open), [...page.querySelectorAll('[aria-pressed]')].map(e => e.ariaPressed), derniere === 'accueil' ? 0 : [...page.querySelectorAll('*')].filter(e => !e.closest('.bulle')).length]);
+const occupee = () => document.hidden || !!document.querySelector('dialog[open], .bulle:not([hidden])') || !!page.querySelector('input:focus, select:focus, textarea:focus') || (!getSelection().isCollapsed && page.contains(getSelection().anchorNode));
+async function actualiser() {
+  const s = RYTHME[derniere] ?? 60; if (!derniere || !s || Date.now() - vuA < s * 1000 || occupee()) return;
+  const seule = [...page.querySelectorAll('.panneau, .terminal')].find(e => e.actualiser); // ne recharge que la liste : filtres et commande gardés
+  if (seule) { vuA = Date.now(); return seule.actualiser(); }
+  if (signer() === empreinte) await afficher(true);
+}
+setInterval(actualiser, 5000); document.addEventListener('visibilitychange', actualiser);
+function remplacer(contenu) { // garde la place dans la page, les tableaux et au clavier
+  const place = () => [...page.querySelectorAll('.defile, .terminal')], avant = place().map(e => [e.scrollLeft, e.scrollTop]), y = scrollY, liens = () => [...page.querySelectorAll('button, a')], k = liens().indexOf(document.activeElement), nom = document.activeElement?.textContent;
+  page.replaceChildren(...contenu); place().forEach((e, i) => { if (avant[i]) [e.scrollLeft, e.scrollTop] = avant[i]; });
+  const l = liens()[k]; if (l && l.textContent === nom) l.focus({ preventScroll: true }); scrollTo(0, y);
+}
+async function afficher(auto) {
+  auto = auto === true; vuA = Date.now();
   const [nom, sous] = location.hash.slice(1).split('/'), cle = Object.hasOwn(PAGES, nom) ? nom : 'accueil', numero = ++tour, change = cle !== derniere;
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (cle === 'joueur' ? 'membres' : cle) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (change) page.replaceChildren(h('p', { class: 'doux' }, 'Chargement…'));
   bandeau();
-  try { const c = await PAGES[cle](sous); if (numero !== tour) return; page.replaceChildren(...c.flat().filter(Boolean)); derniere = cle; if (change) scrollTo(0, 0); }
-  catch (e) { if (numero === tour) page.replaceChildren(h('h1', {}, 'Page indisponible'), h('p', { class: 'doux' }, e.message), h('div', {}, h('button', { onclick: afficher }, 'Réessayer'))); }
+  try { const c = await PAGES[cle](sous); if (numero !== tour || (auto && (occupee() || signer() !== empreinte))) return; if (change) page.replaceChildren(...c.flat().filter(Boolean)); else remplacer(c.flat().filter(Boolean)); derniere = cle; if (change) scrollTo(0, 0); empreinte = signer(); }
+  catch (e) { if (numero === tour && !auto) page.replaceChildren(h('h1', {}, 'Page indisponible'), h('p', { class: 'doux' }, e.message), h('div', {}, h('button', { onclick: afficher }, 'Réessayer'))); }
 }
 addEventListener('hashchange', () => { derniere = null; afficher(); });
-setInterval(() => { if (!document.hidden && derniere === 'accueil' && !$('#dialogue').open && !page.contains(document.activeElement?.closest('button,a'))) afficher(); }, 15000);
 $('#sortir').addEventListener('click', async () => { await api('deconnexion', {}).catch(() => {}); location.href = '/'; });
 async function demarrer() {
   try { moi = await api('moi'); } catch (e) { page.replaceChildren(h('p', {}, e.message)); return; }

@@ -10,6 +10,7 @@ import { Monde } from './joueurs.js';
 import { fete, phraseSuivante, choisirPhrases, PHRASES } from './statuts.js';
 import { Reglages } from './reglages.js';
 import { Systeme } from './systeme.js';
+import { chargerNoms, nomObjet, nomCreature } from './noms.js';
 import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
@@ -357,7 +358,7 @@ async function lireStats() {
       const somme = o => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
       const cm = Object.entries(c).filter(([k]) => k.endsWith('_one_cm') && !k.includes('fall')).reduce((a, [, v]) => a + v, 0);
       const km_ = (...cles) => cles.reduce((a, k) => a + (c[`minecraft:${k}_one_cm`] ?? 0), 0) / 100000;
-      const top = o => { const e = Object.entries(o ?? {}).filter(([k]) => k !== 'minecraft:air').sort((a, b) => b[1] - a[1])[0]; return e ? { nom: joli(e[0]), n: e[1] } : null; };
+      const top = (o, nommer = nomObjet) => { const e = Object.entries(o ?? {}).filter(([k]) => k !== 'minecraft:air').sort((a, b) => b[1] - a[1])[0]; return e ? { nom: nommer(e[0]), n: e[1] } : null; };
       joueurs.push({
         aPied: km_('walk', 'sprint', 'crouch'),
         nage: km_('swim', 'walk_under_water', 'walk_on_water'),
@@ -365,9 +366,9 @@ async function lireStats() {
         monture: km_('horse', 'boat', 'minecart', 'pig', 'strider', 'happy_ghast'),
         chute: (c['minecraft:fall_one_cm'] ?? 0) / 100,
         blocFavori: top(s['minecraft:mined']),
-        monstreFavori: top(s['minecraft:killed']),
+        monstreFavori: top(s['minecraft:killed'], nomCreature),
         objetFavori: top(s['minecraft:crafted']),
-        tueur: top(s['minecraft:killed_by']),
+        tueur: top(s['minecraft:killed_by'], nomCreature),
         coffresOuverts: c['minecraft:open_chest'] ?? 0,
         manges: Object.entries(s['minecraft:used'] ?? {}).filter(([k]) => /apple|bread|beef|pork|chicken|mutton|cod|salmon|potato|carrot|stew|pie|cookie|melon|berr|soup|steak|kelp/.test(k)).reduce((a, [, v]) => a + v, 0),
         uuid, nom: noms[uuid] ?? uuid.slice(0, 8),
@@ -388,14 +389,13 @@ async function lireStats() {
   }
   return joueurs;
 }
-const joli = id => id.split(':').pop().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const duree = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; };
 const nb = n => Math.round(n).toLocaleString('fr-BE');
 const km = n => `${n.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} km`;
 
 // ---------- Mesures et fiche, chaque minute ----------
 async function majStatut(client) {
-  const etat = await lireEtat();
+  const etat = await lireEtat(); await chargerNoms();
   await historique.mesurer(etat);
   await veille.tour(etat).catch(e => console.log('Veille :', e.message));
   for (const x of await crashs.nouveaux().catch(e => { console.log('Crashs :', e.message); return []; }))
@@ -890,6 +890,7 @@ const veille = new Veille({
 });
 await veille.charger();
 const systeme = new Systeme();
+await chargerNoms();
 historique.systeme = async () => { const j = await veille.lireJava().catch(() => null); return { ...await systeme.mesurer(), java: j == null ? null : Math.round(j * 100) }; };
 const appliquerReglages = () => { Object.assign(REGLES, { tps: reglages.alertes.tps, mesures: reglages.alertes.minutes, lag: reglages.actif('lag') }); choisirPhrases(reglages.d.phrases); };
 appliquerReglages();
