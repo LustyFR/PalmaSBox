@@ -42,6 +42,8 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
   regler ftbessentials.snbt '/^\t\trtp: \{/,/^\t\t\}/ s/^(\t+dimension_whitelist:) \[.*\]$/\1 ["minecraft:overworld"]/' 'dimension_whitelist: \["minecraft:overworld"\]'
   # Album du pack : regarder au loin chargeait le terrain et bloquait le serveur (3 s après une téléportation). On attend qu'il soit chargé.
   grep -q 'PALMA terrain' data/kubejs/server_scripts/album.js 2>/dev/null || regler ../kubejs/server_scripts/album.js 's#^( *)var r = p\.pick\(12, 1, false\)#\1for (var dx = -12; dx <= 12; dx += 12) for (var dz = -12; dz <= 12; dz += 12) if (!p.level.hasChunk(Math.floor(p.x + dx) >> 4, Math.floor(p.z + dz) >> 4)) return // PALMA terrain pas encore chargé\n&#' 'PALMA terrain'
+  # TNT en obsidienne de Mekanism : rayon 5 au lieu de 12. 500 d'un coup figeaient le serveur plusieurs minutes (essai du 2027-01-02).
+  regler Mekanism/additions.toml 's/^([[:space:]]*blastRadius =) [0-9.]+/\1 5.0/' 'blastRadius = 5\.0'
   regler sophisticatedbackpacks-server.toml 's/(tooManyBackpacksSlowness =) true/\1 false/' 'tooManyBackpacksSlowness = false'
 }
 
