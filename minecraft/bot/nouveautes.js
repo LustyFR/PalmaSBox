@@ -2,6 +2,11 @@
 // À compléter à chaque changement du panel : la plus récente en premier, un id jamais réutilisé. admin: true = montré aux admins seulement.
 import fs from 'node:fs/promises';
 export const NOUVEAUTES = [
+  { id: '2027-01-02-menu', date: '2027-01-02', points: [
+    { titre: 'Menu en jeu', texte: 'Tape /palma dans le jeu, dès son prochain redémarrage : toutes les commandes se lancent d\'un clic.' },
+    { titre: 'Passer la nuit', texte: 'En jeu, un vote Oui ou Non remplace le lit. Il se lance depuis /palma ou avec /votejour.' },
+    { titre: 'Menu des admins', texte: 'En mode /admin, /palma montre les commandes des admins. Le vote de la nuit se lance aussi depuis Commandes.', admin: true },
+  ] },
   { id: '2027-01-02', date: '2027-01-02', points: [
     { titre: 'Nouveautés du panel', texte: 'Cette fenêtre présente ce qui change, une seule fois après chaque mise à jour. Pour la relire : « Nouveautés », en bas de page.' },
     { titre: 'Pages toujours à jour', texte: 'Les pages s\'actualisent toutes seules, toutes les 15 secondes à 1 minute, sauf pendant que tu écris.' },

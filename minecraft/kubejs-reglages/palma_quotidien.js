@@ -1,4 +1,4 @@
-// Fonctions du quotidien (demande de Lusty, 2026-12-24) : nettoyage des objets au sol, joueurs absents (AFK), [item] dans le chat, vote de redémarrage.
+// Fonctions du quotidien (demande de Lusty, 2026-12-24) : nettoyage des objets au sol, joueurs absents (AFK), [item] dans le chat, votes (redémarrage, nuit).
 // Remis en place par maj-palma.sh après chaque mise à jour du pack. Rien à installer chez les joueurs.
 (function () {
   var MC = 'net.minecraft.'
@@ -11,6 +11,7 @@
   var IMMOBILE = 5             // secondes de calme après /afk avant d'être protégé : /afk ne sauve pas en plein combat
   var REPIT = 3                // secondes de protection au retour, le temps de reprendre la main
   var DUREE_VOTE = 60, REPOS_VOTE = 15 * 60 // secondes
+  var DUREE_NUIT = 30, REPOS_NUIT = 2 * 60  // secondes ; attente après un refus seulement
 
   function cmd(s, c) { s.runCommandSilent(c) }
   function dire(s, qui, morceaux) { cmd(s, 'tellraw ' + qui + ' ' + JSON.stringify([''].concat(morceaux))) }
@@ -228,6 +229,49 @@
     depouiller(s, t)
     return 1
   }
+
+  // ---------- 5. vote pour passer la nuit ----------
+  // /votejour (demande de Lusty, 2027-01-02) : à la place du lit. La majorité des réponses décide ; sans réponse, on ne compte pas.
+  var nuit = null, prochaineNuit = 0
+  function heureDuJour(s) { return Number(s.overworld().getDayTime()) % 24000 }
+  function faitNuit(s) { var h = heureDuJour(s); return h >= 12542 && h < 23460 } // les heures où le jeu laisse dormir
+  function passerLaNuit(s) {
+    cmd(s, 'time add ' + (24000 - heureDuJour(s)))
+    if (s.overworld().isRaining()) cmd(s, 'weather clear') // comme après un lit
+    var S = Java.loadClass(MC + 'stats.Stats')
+    joueurs(s).forEach(p => { p.resetStat(S.CUSTOM.get(S.TIME_SINCE_REST)) }) // sinon les phantoms viennent à qui ne dort jamais
+  }
+  function depouillerNuit(s, t) {
+    if (!nuit) return
+    if (!faitNuit(s)) { nuit = null; return } // des joueurs ont dormi, ou le jour s'est levé
+    var l = votants(s), oui = l.filter(n => nuit.voix[n] === 'oui').length, non = l.filter(n => nuit.voix[n] === 'non').length, reste = l.length - oui - non
+    var fini = t >= nuit.fin
+    if (oui > non + reste || (fini && oui > non)) {
+      nuit = null
+      passerLaNuit(s)
+      dire(s, '@a', [SERVEUR, { text: 'Vote accepté (' + oui + ' oui, ' + non + ' non) : le jour se lève.', color: 'green' }])
+    } else if (fini || non >= oui + reste) {
+      nuit = null; prochaineNuit = t + REPOS_NUIT * 20
+      dire(s, '@a', [SERVEUR, { text: 'Vote refusé (' + oui + ' oui, ' + non + ' non) : la nuit continue.', color: 'yellow' }])
+    }
+  }
+  function voterNuit(ctx, choix) {
+    var p = ctx.source.player, s = ctx.source.server, t = s.tickCount, nom = p ? String(p.username) : 'Un admin' // sans joueur : bouton du panel, qui propose sans voter
+    if (!p && nuit) { ctx.source.sendSystemMessage(Text.of('Un vote est déjà en cours.')); return 0 }
+    if (!nuit) {
+      var refus = choix === 'non' ? 'Aucun vote en cours.' : votants(s).length === 0 ? 'Aucun joueur présent pour voter.' : !faitNuit(s) ? 'Il ne fait pas encore nuit.' : t < prochaineNuit ? 'Prochain vote possible dans ' + Math.ceil((prochaineNuit - t) / 20) + ' s.' : null
+      if (refus) { ctx.source.sendSystemMessage(Text.of(refus).gray()); return 0 }
+      nuit = { voix: {}, fin: t + DUREE_NUIT * 20 }
+      var bouton = (texte, couleur, c) => ({ text: texte, color: couleur, bold: true, clickEvent: { action: 'run_command', value: '/votejour ' + c }, hoverEvent: { action: 'show_text', contents: 'Cliquer pour voter ' + c } })
+      if (!p || votants(s).length > 1) dire(s, '@a', [SERVEUR, { text: nom + ' propose de passer la nuit. ', color: 'yellow' }, bouton('[Oui]', 'green', 'oui'), ' ', bouton('[Non]', 'red', 'non'), { text: '\nLa majorité des réponses décide, en ' + DUREE_NUIT + ' secondes.', color: 'gray' }])
+    }
+    if (!p) { ctx.source.sendSystemMessage(Text.of('Vote lancé, ' + DUREE_NUIT + ' secondes pour répondre.')); return 1 }
+    if (nuit.voix[nom] === choix) return 1
+    nuit.voix[nom] = choix // on peut changer d'avis jusqu'à la fin
+    if (votants(s).length > 1) dire(s, '@a', [SERVEUR, { text: nom + ' a voté ' + choix + '.', color: choix === 'oui' ? 'green' : 'red' }])
+    depouillerNuit(s, t)
+    return 1
+  }
   ServerEvents.commandRegistry(event => {
     var C = event.commands
     event.register(C.literal('nettoyerobjets').requires(s => s.hasPermission(2)).executes(ctx => nettoyerObjets(ctx)))
@@ -235,6 +279,11 @@
     event.register(C.literal('voteredemarrage').executes(ctx => voter(ctx, 'oui'))
       .then(C.literal('oui').executes(ctx => voter(ctx, 'oui')))
       .then(C.literal('non').executes(ctx => voter(ctx, 'non'))))
+    ;['votejour', 'voteday'].forEach(nom => {
+      event.register(C.literal(nom).executes(ctx => voterNuit(ctx, 'oui'))
+        .then(C.literal('oui').executes(ctx => voterNuit(ctx, 'oui')))
+        .then(C.literal('non').executes(ctx => voterNuit(ctx, 'non'))))
+    })
   })
 
   PlayerEvents.loggedOut(event => { var v = gardeDe(event.player); if (v) exposer(event.player, v); delete suivis[String(event.player.getUuid())] })
@@ -244,5 +293,6 @@
     essayer('objets au sol', () => { surveillerObjets(s, t) })
     essayer('absents', () => { suivreAbsents(s, joueurs(s)) })
     essayer('vote', () => { depouiller(s, t) })
+    essayer('vote de la nuit', () => { depouillerNuit(s, t) })
   })
 })()
