@@ -127,7 +127,8 @@ dialog form, .champs { display: grid; gap: 1rem; } dialog .champs:empty { displa
 
 #bandeau:empty { display: none; }
 #bandeau { background: #5a3a12; color: #ffe3b0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; padding: .6rem clamp(1rem, 3vw, 2.5rem); }
-.pied { max-width: 1240px; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem) 2rem; }
+body:has(.pied) { min-height: 100vh; display: flex; flex-direction: column; } body:has(.pied) #page { flex: 1; width: 100%; align-content: start; }
+.pied { border-top: 1px solid var(--trait); } .pied > div { max-width: 1240px; margin: 0 auto; padding: 1rem clamp(1rem, 3vw, 2.5rem); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .liste-nouveautes { display: grid; gap: 1rem; margin: 1rem 0; max-height: 60vh; overflow: auto; }
 .liste-nouveautes h3 + p { color: var(--brume); }
 .cases { border: 1px solid var(--trait); border-radius: 6px; padding: .6rem .8rem; margin: 0; display: grid; gap: .1rem; max-height: 40vh; overflow: auto; }
