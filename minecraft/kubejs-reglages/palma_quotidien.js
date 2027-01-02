@@ -6,6 +6,7 @@
   var MAIN = Java.loadClass(MC + 'world.InteractionHand').MAIN_HAND
   var SEUIL_OBJETS = 500       // objets au sol, tous mondes réunis, avant un nettoyage
   var CYCLE = 120              // secondes entre deux nettoyages réguliers, même sous le seuil (demande de Lusty, 2026-12-28)
+  var DELAI_OBJETS = 10        // secondes de compte à rebours avant la suppression
   var ABSENT = 10 * 60         // secondes sans rien faire avant d'être absent
   var IMMOBILE = 5             // secondes de calme après /afk avant d'être protégé : /afk ne sauve pas en plein combat
   var REPIT = 3                // secondes de protection au retour, le temps de reprendre la main
@@ -42,23 +43,22 @@
       if (t % 600 !== 0) return
       var n = objets(s).length
       if (n < SEUIL_OBJETS) return
-      purge = t + 1200
-      prevenir(s, 60)
+      purge = t + DELAI_OBJETS * 20
+      prevenir(s, DELAI_OBJETS)
     } else if (t < purge) {
-      var reste = Math.round((purge - t) / 20)
-      if (reste > 55 || reste <= 10) prevenir(s, reste)
+      prevenir(s, Math.round((purge - t) / 20))
     } else {
       purge = 0
       prochain = t + CYCLE * 20
       var k = 0
       // Âge en ticks : ce qui a été jeté depuis l'annonce reste. Les objets que le jeu garde pour toujours ont un âge négatif.
-      objets(s).forEach(e => { if (e.getAge() >= 1200) { e.discard(); k++ } })
+      objets(s).forEach(e => { if (e.getAge() >= DELAI_OBJETS * 20) { e.discard(); k++ } })
       if (!cycle) console.info(demande ? '[Objets] ' + k : 'Palma, quotidien : ' + k + ' objets au sol supprimés') // [Objets] : lu par le bot (historique.js)
       demande = false; cycle = false
     }
   }
   // /nettoyerobjets : bouton du panel. Même annonce et même délai que le nettoyage automatique, sans attendre le seuil.
-  // La réponse est lue par le bot (objets.js) : « lance N », « deja S », « vide » ou « panne ».
+  // La réponse est lue par le bot (objets.js) : « lance N délai », « deja S », « vide » ou « panne ».
   function nettoyerObjets(ctx) {
     var s = ctx.source.server, t = s.tickCount, r
     if (pannes['objets au sol']) r = 'panne'
@@ -66,7 +66,7 @@
     else {
       var n = objets(s).length
       if (n === 0) r = 'vide'
-      else { purge = t - t % 20 + 1200; demande = true; prevenir(s, 60); r = 'lance ' + n }
+      else { purge = t - t % 20 + DELAI_OBJETS * 20; demande = true; prevenir(s, DELAI_OBJETS); r = 'lance ' + n + ' ' + DELAI_OBJETS }
     }
     ctx.source.sendSystemMessage(Text.of('[Objets] ' + r))
     return 1

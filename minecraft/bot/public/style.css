@@ -124,6 +124,19 @@ dialog form, .champs { display: grid; gap: 1rem; } dialog .champs:empty { displa
 .porte main { text-align: center; display: grid; justify-items: center; gap: .75rem; padding: 2rem; margin: 1rem; background: #0a1a2af2; border-radius: 16px; max-width: 400px; }
 .porte .bouton { margin-top: .75rem; }
 
+#bandeau:empty { display: none; }
+#bandeau { background: #5a3a12; color: #ffe3b0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; padding: .6rem clamp(1rem, 3vw, 2.5rem); }
+.pied { max-width: 1240px; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem) 2rem; }
+.liste-nouveautes { display: grid; gap: 1rem; margin: 1rem 0; max-height: 60vh; overflow: auto; }
+.liste-nouveautes h3 + p { color: var(--brume); }
+.cases { border: 1px solid var(--trait); border-radius: 6px; padding: .6rem .8rem; margin: 0; display: grid; gap: .1rem; max-height: 40vh; overflow: auto; }
+.cases legend { color: var(--brume); font-size: .9rem; padding: 0 .3rem; }
+.cases label { display: flex; align-items: center; gap: .6rem; min-height: 40px; color: var(--creme); font-size: 1rem; cursor: pointer; }
+.cases input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--or); }
+.recherche { max-width: 420px; }
+.crash { overflow-wrap: anywhere; } .crash code { font: .85rem/1.5 Consolas, ui-monospace, monospace; color: #c7d6e2; }
+.crash pre { margin: .6rem 0 0; max-height: 50vh; overflow: auto; white-space: pre-wrap; background: #050f19; border-radius: 8px; padding: 1rem; font: .8rem/1.5 Consolas, ui-monospace, monospace; }
+
 @media (max-width: 1180px) {
   .barre { flex-wrap: wrap; gap: .25rem .75rem; } .moi { margin-left: auto; } nav { order: 3; flex: 1 0 100%; }
 }

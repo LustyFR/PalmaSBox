@@ -12,6 +12,10 @@ import { habiller } from './fetes.js';
 import { Admins } from './admins.js';
 import { Chunky } from './chunky.js';
 import { Veille } from './veille.js';
+import { Crashs } from './crashs.js';
+import { Verrou } from './verrou.js';
+import { Nouveautes } from './nouveautes.js';
+import { serveurVide } from './nuit.js';
 import { Alertes } from './alertes.js';
 import { menage } from './menage.js';
 import { FORMULAIRES, ouvrir, lire } from './formulaires.js';
@@ -207,7 +211,7 @@ async function tourSuivi() {
   try {
     const liste = (await suivi.envoyer('list uuids')).split('\n').find(l => /^There are \d+ of a max of \d+ players online/.test(l.trim()));
     if (!liste) return;
-    const noms = vraisNoms(liste);
+    const noms = await verrou.expulser(vraisNoms(liste)); // serveur verrouillé : les autres sont expulsés, sans annonce d'arrivée
     // Rien au premier tour, pour ne pas tout annoncer au démarrage du bot
     if (enLignePrecedent) {
       for (const n of noms.filter(x => !enLignePrecedent.has(x))) { direPresence('arrivee', n); alertes.arrivee(n, noms).catch(e => console.log('Alertes :', e.message)); }
@@ -245,6 +249,7 @@ async function demanderAuVps(type, attente = 240000) {
       } catch {}
     }
   }
+  await fs.rm(`/demandes/${id}.${type}`, { force: true }); // pas encore lue : ne doit pas s'exécuter plus tard, par surprise
   return { ok: false, texte: 'pas de réponse du VPS' };
 }
 
@@ -257,6 +262,25 @@ async function redemarrerServeur(motif) {
   await pause(10000);
   return demanderAuVps('redemarrer');
 }
+
+// Arrêt et démarrage demandés par un admin. bot-etat/ferme.json = fermé exprès : lu par le panel et par discord-notif.sh, qui le retire à l'ouverture.
+const FERME = '/etat/ferme.json';
+const lireFerme = async () => { try { return JSON.parse(await fs.readFile(FERME, 'utf8')); } catch { return null; } };
+let actionVps = null; // un arrêt, un démarrage ou un redémarrage à la fois
+async function uneSeule(nom, f) {
+  if (actionVps) return { ok: false, texte: `${actionVps} déjà en cours` };
+  actionVps = nom; try { return await f(); } finally { actionVps = null; }
+}
+const arreterServeur = par => uneSeule('arrêt', async () => {
+  if (await veille.sauvegardeEnCours()) return { ok: false, texte: 'sauvegarde en cours, réessaie dans quelques minutes' };
+  const dire = t => rcon(`tellraw @a ${JSON.stringify({ text: `[Serveur] ${t}`, color: 'gold' })}`).catch(() => {});
+  const liste = await rcon('list').catch(() => '');
+  if (liste && !/There are 0 of/.test(liste)) { await dire(`Fermeture du serveur dans 30 secondes (demandée par ${par}).`); await pause(20000); await dire('Fermeture dans 10 secondes !'); await pause(10000); }
+  if (liste) await rcon('save-all flush', 60000).catch(() => {});
+  await fs.writeFile(FERME, JSON.stringify({ par, t: Date.now() }));
+  const r = await demanderAuVps('arreter'); if (!r.ok) await fs.rm(FERME, { force: true }); return r;
+});
+const demarrerServeur = () => uneSeule('démarrage', async () => { const r = await demanderAuVps('demarrer'); if (r.ok) await fs.rm(FERME, { force: true }); return r; });
 
 // ---------- État du serveur ----------
 async function lireEtat() {
@@ -277,6 +301,7 @@ async function lireEtat() {
     const v = k => +mi.match(new RegExp(`${k}:\\s+(\\d+)`))[1] / 1048576;
     etat.memTotale = v('MemTotal'); etat.memUtilisee = etat.memTotale - v('MemAvailable');
   } catch {}
+  etat.ferme = etat.enLigne ? null : await lireFerme(); etat.verrou = verrou.lire();
   return etat;
 }
 
@@ -351,6 +376,8 @@ async function majStatut(client) {
   const etat = await lireEtat();
   await historique.mesurer(etat);
   await veille.tour(etat).catch(e => console.log('Veille :', e.message));
+  for (const x of await crashs.nouveaux().catch(e => { console.log('Crashs :', e.message); return []; }))
+    direSurDiscord(`💥 **Crash : ${x.description}**\n${x.suspects.length ? `Mod suspect : **${x.suspects[0].nom}** ${x.suspects[0].version ?? ''}` : 'Aucun mod désigné.'}${x.fois > 1 ? `\nDéjà vu ${x.fois} fois.` : ''}\nDétail à copier : https://${ADRESSE}/#crashs`, 0xed4245, 'commandes');
   if (DISCORD_SALON_ANNONCE) await majInfos(client, etat).catch(e => console.log('Infos :', e.message));
 }
 
@@ -362,7 +389,7 @@ async function majInfos(client, e) {
   const f = fete();
   const embed = new EmbedBuilder()
     .setTitle(f ? `${f.signe} Palma · ${f.titre} !` : 'Palma').setURL(`https://${ADRESSE}`).setColor(e.enLigne ? f?.couleur ?? 0xf3c456 : 0xed4245).setThumbnail(`https://${ADRESSE}/logo${f ? `-${f.code}` : ''}.png`).setImage(f ? `https://${ADRESSE}/banniere-${f.code}.png` : null)
-    .setDescription(e.enLigne ? `🟢 **En ligne**, démarré${quand}` : '🔴 **Fermé pour le moment**')
+    .setDescription(e.enLigne ? `${e.verrou ? '🔒 **En test**, réservé à quelques joueurs' : '🟢 **En ligne**'}, démarré${quand}` : '🔴 **Fermé pour le moment**')
     .addFields(
       { name: 'Adresse', value: `\`${ADRESSE}\``, inline: true },
       { name: 'Version', value: `Palma ${v.PACK_VERSION ?? '?'}`, inline: true },
@@ -400,7 +427,7 @@ function embedsAide() {
         { name: 'Taille et largeur', value: 'Dans le jeu : Options, puis Paramètres du chat.' }),
     new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Commandes réservées aux admins')
       .addFields(
-        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/maj` · mettre à jour le modpack depuis CurseForge : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
+        { name: 'Serveur', value: '`/sauvegarde` · lancer une sauvegarde\n`/sauvegardes` · liste des sauvegardes\n`/redemarrer` · redémarrer, joueurs prévenus 30 s avant\n`/arreter` et `/demarrer` · fermer le serveur, le rouvrir\n`/maj` · mettre à jour le modpack depuis CurseForge : sauvegarde, fermeture, mise à jour, réouverture\n`/performances` · TPS de chaque monde\n`/journal` · dernières erreurs du serveur\n`/commande` · commande dans la console' },
         { name: 'Joueurs', value: '`/annonce` · annonce à l\'écran et dans le chat\n`/whitelist` · ajouter, retirer, voir la liste\n`/kick` · expulser\n`/ban` et `/deban` · bannir, débannir' },
         { name: 'En jeu (opérateurs)', value: '`/admin` · entrer dans le mode admin, ou en sortir : créatif, vol, invisible, toutes les commandes et protections ouvertes. Sans lui, un opérateur est un joueur normal. Chaque passage est noté dans le panel.' }),
   ];
@@ -434,6 +461,8 @@ const commandes = [
   new SlashCommandBuilder().setName('panel').setDescription('Lien du panel web : ton profil, les classements, le serveur'),
   new SlashCommandBuilder().setName('sauvegarde').setDescription('Lancer une sauvegarde maintenant'),
   new SlashCommandBuilder().setName('redemarrer').setDescription('Redémarrer le serveur (prévient les joueurs 30 s avant)'),
+  new SlashCommandBuilder().setName('arreter').setDescription('Fermer le serveur jusqu\'à nouvel ordre (prévient les joueurs 30 s avant)'),
+  new SlashCommandBuilder().setName('demarrer').setDescription('Démarrer le serveur fermé'),
   new SlashCommandBuilder().setName('maj').setDescription('Mettre à jour le modpack du serveur : sauvegarde, fermeture, mise à jour, réouverture'),
   new SlashCommandBuilder().setName('commande').setDescription('Exécuter une commande dans la console du serveur'),
   new SlashCommandBuilder().setName('whitelist').setDescription('Gérer la liste blanche'),
@@ -449,7 +478,7 @@ const commandes = [
   new SlashCommandBuilder().setName('previens-moi').setDescription('Recevoir un message privé quand un ami arrive en jeu'),
   new SlashCommandBuilder().setName('stats').setDescription('Statistiques d\'un joueur, ou classement de tous les joueurs'),
 ];
-const RESERVEES = ['sauvegarde', 'maj', 'redemarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
+const RESERVEES = ['sauvegarde', 'maj', 'redemarrer', 'arreter', 'demarrer', 'commande', 'whitelist', 'annonce', 'kick', 'ban', 'deban', 'sauvegardes', 'journal', 'performances'];
 const nettoyer = t => t.replace(/[\r\n]+/g, ' ').trim();
 const taille = o => o >= 1073741824 ? `${(o / 1073741824).toFixed(1)} Go` : `${Math.round(o / 1048576)} Mo`;
 const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
@@ -460,6 +489,8 @@ function noteAction(i) {
   switch (i.commandName) {
     case 'sauvegarde': return 'Sauvegarde demandée';
     case 'redemarrer': return 'Redémarrage demandé';
+    case 'arreter': return 'Arrêt du serveur demandé';
+    case 'demarrer': return 'Démarrage du serveur demandé';
     case 'maj': return `Mise à jour du modpack demandée (CurseForge)`;
     case 'commande': return `/${o('texte').replace(/^\//, '')}`;
     case 'annonce': return `Annonce : ${o('texte')}`;
@@ -514,8 +545,21 @@ async function executer(i) {
     case 'redemarrer': {
       await i.deferReply();
       await i.editReply('🟠 Redémarrage dans 30 s, les joueurs sont prévenus…');
-      const r = await redemarrerServeur(`demandé par ${i.member?.displayName ?? i.user.username} sur Discord`);
+      const r = await uneSeule('redémarrage', () => redemarrerServeur(`demandé par ${i.member?.displayName ?? i.user.username}`)); if (r.ok) await fs.rm(FERME, { force: true });
       return i.editReply(r.ok ? '✅ Serveur redémarré. Il sera jouable dans 1 à 2 minutes.' : `❌ Échec du redémarrage : ${r.texte}`);
+    }
+
+    case 'arreter': {
+      await i.deferReply();
+      await i.editReply('🟠 Fermeture du serveur, les joueurs sont prévenus…');
+      const r = await arreterServeur(i.member?.displayName ?? i.user.username);
+      return i.editReply(r.ok ? '🔴 Serveur fermé. Il le reste jusqu\'à ce qu\'un admin le démarre, ou jusqu\'à une mise à jour du modpack.' : `❌ Serveur pas arrêté : ${r.texte}`);
+    }
+
+    case 'demarrer': {
+      await i.deferReply();
+      const r = await demarrerServeur();
+      return i.editReply(r.ok ? '✅ Serveur lancé. Il sera jouable dans 2 à 3 minutes.' : `❌ Serveur pas démarré : ${r.texte}`);
     }
 
     case 'maj': {
@@ -751,6 +795,13 @@ async function agir(commandName, options, admin) {
     await historique.noter(admin.nom, 'Panel', 'Nettoyage des objets au sol lancé');
     return t;
   }
+  if (commandName === 'verrou-action') {
+    const avant = verrou.lire(); let t;
+    if (options.quoi === 'ouvrir') { await verrou.ouvrir(); t = 'Serveur déverrouillé : toute la liste blanche peut entrer'; }
+    else { const l = await verrou.verrouiller(options, admin.nom); t = `${avant ? 'Verrouillage modifié' : 'Serveur verrouillé'}. Autorisés : ${l.join(', ') || 'personne'}`; }
+    await historique.noter(admin.nom, 'Panel', t); direSurDiscord(`${options.quoi === 'ouvrir' ? '🔓' : '🔒'} ${t.replace(/_/g, '\\_')}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456, 'commandes');
+    return `${t}.`;
+  }
   if (commandName === 'chunky-action') {
     const t = await chunky.agir(options.quoi, options, admin.nom);
     await historique.noter(admin.nom, 'Panel', t); direSurDiscord(`🗺️ ${t}\n-# Par ${admin.nom}, depuis le panel`, 0x5865f2, 'commandes');
@@ -759,7 +810,7 @@ async function agir(commandName, options, admin) {
   await executer({ commandName, via: 'Panel', user: { id: admin.id, username: admin.nom }, member: { displayName: admin.nom }, memberPermissions: null,
     options: { getString: k => options[k] || null, getSubcommand: () => options.sous }, deferReply: async () => {}, reply: garder, editReply: garder });
   // Comme les commandes Discord, dont la réponse est publique dans le salon (la console et /maj ont leur propre suivi)
-  if (['whitelist', 'kick', 'ban', 'deban', 'sauvegarde', 'redemarrer'].includes(commandName) && !texte.startsWith('ℹ️')) direSurDiscord(`${texte}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456, 'commandes');
+  if (['whitelist', 'kick', 'ban', 'deban', 'sauvegarde', 'redemarrer', 'arreter', 'demarrer'].includes(commandName) && !texte.startsWith('ℹ️')) direSurDiscord(`${texte}\n-# Par ${admin.nom}, depuis le panel`, 0xf3c456, 'commandes');
   return (commandName === 'commande' ? texte.replace(/^`.*`\n```\n([\s\S]*)\n```$/, '$1') : texte.replace(/\*\*|`|\p{Extended_Pictographic}\uFE0F?/gu, '')).trim();
 }
 // Lecture : la réponse Discord (météo, performances, pré-génération) mise à plat pour le panel
@@ -780,6 +831,8 @@ const veille = new Veille({
   redemarrer: async texte => { await historique.noter('Veille', 'Automatique', 'Redémarrage : mémoire presque pleine'); direSurDiscord(texte, 0xe67e22, 'commandes'); const r = await demanderAuVps('redemarrer'); if (!r.ok) direSurDiscord(`❌ Échec du redémarrage : ${r.texte}`, 0xed4245, 'commandes'); },
 });
 await veille.charger();
+const crashs = new Crashs(), verrou = new Verrou({ rcon }), nouveautes = new Nouveautes();
+await verrou.charger(); await nouveautes.charger(); await crashs.nouveaux().catch(() => {});
 // Pseudo Minecraft lié à un compte Discord (panel, « Mon profil »), ou null
 const pseudoDe = async id => { const uuid = (await fichierJson('/etat/comptes.json', {}))[id]; return uuid ? (await lireStats()).find(j => j.uuid === uuid)?.nom ?? null : null; };
 const alertes = new Alertes({ connus: SOURCES.connus, pseudoDe, envoyer: async (id, texte) => { if (!clientDiscord) throw new Error('Discord pas encore prêt'); return clientDiscord.users.send(id, { content: texte, allowedMentions: { parse: [] } }); } });
@@ -790,6 +843,7 @@ async function tourChunky() {
   try { const t = await chunky.tour(enLignePrecedent.size, veille.plein); if (t) { await historique.noter('Chunky', 'Programme', t); direSurDiscord(`🗺️ ${t}`, 0x5865f2, 'commandes'); } } catch (e) { console.log('Chunky :', e.message); }
 }
 setInterval(tourChunky, 30000);
+setInterval(() => serveurVide(rcon).catch(e => console.log('Serveur vide :', e.message)), 30000); // jour permanent et habitants protégés quand personne ne joue
 // Joueurs absents : /afk ou 10 min sans rien faire (palma_quotidien.js). Sans notification, comme les arrivées.
 historique.surAbsent = e => { poster('discussion', () => ({ content: `${e.texte === 'oui' ? '💤' : '👋'} **${e.joueur.replace(/_/g, '\\_')}** est ${e.texte === 'oui' ? 'AFK' : 'de retour'}`, allowedMentions: { parse: [] }, flags: MessageFlags.SuppressNotifications })); };
 // Vote accepté en jeu (palma_quotidien.js)
@@ -825,7 +879,7 @@ await quetesDuMonde();
 setInterval(quetesDuMonde, 600000); // filet de sécurité si une ligne du journal a été manquée
 setInterval(() => historique.suivre(), 3000);
 // Une panne du panel ne doit pas arrêter le bot. L'identifiant de l'application est la première partie du jeton du bot.
-await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky,
+await demarrerPanel({ admins: ADMINS, gestionAdmins: admins, clientId: Buffer.from((DISCORD_TOKEN ?? '').split('.')[0], 'base64').toString(), secret: process.env.DISCORD_CLIENT_SECRET, origine: `https://${ADRESSE}`, historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chunky, crashs, verrou, nouveautes,
   estMembre: async id => { if (!salonDiscord) throw new Error('Discord pas encore prêt'); try { await salonDiscord.guild.members.fetch({ user: id, force: true }); return true; } catch (e) { if ([10007, 10013].includes(e.code)) return false; throw e; } }, // 10007 = pas membre du serveur
   prevenir: (nom, texte) => rcon(`tellraw ${nom} ${JSON.stringify({ text: `[Panel] ${texte}`, color: 'gold' })}`).catch(() => {}) })
   .catch(e => console.log('Panel non démarré :', e.message));

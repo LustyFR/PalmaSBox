@@ -1,0 +1,27 @@
+// Nouveautés du panel, affichées une fois par compte à l'ouverture (et par le lien « Nouveautés » en bas de page).
+// À compléter à chaque changement du panel : la plus récente en premier, un id jamais réutilisé. admin: true = montré aux admins seulement.
+import fs from 'node:fs/promises';
+export const NOUVEAUTES = [
+  { id: '2027-01-02', date: '2027-01-02', points: [
+    { titre: 'Nouveautés du panel', texte: 'Cette fenêtre présente ce qui change, une seule fois après chaque mise à jour. Pour la relire : « Nouveautés », en bas de page.' },
+    { titre: 'Arrêter et démarrer', texte: 'Le serveur peut être fermé depuis l\'accueil ou les commandes. Il reste fermé jusqu\'à ce que tu le démarres, ou jusqu\'à une mise à jour du modpack.', admin: true },
+    { titre: 'Verrouiller le serveur', texte: 'Coche les joueurs qui peuvent entrer pendant un test. Les autres sont expulsés et refusés jusqu\'au déverrouillage.', admin: true },
+    { titre: 'Page Crashs', texte: 'Chaque crash avec le mod suspect, et un bouton pour copier le tout dans Claude Code.', admin: true },
+    { titre: 'Commandes mieux rangées', texte: 'Une recherche en haut de la page, des groupes plus clairs, et les joueurs se choisissent dans une liste.', admin: true },
+    { titre: 'Objets au sol', texte: 'Le compte à rebours avant le nettoyage passe de 60 à 10 secondes, dès le prochain redémarrage du jeu.' },
+  ] },
+];
+
+export class Nouveautes {
+  constructor({ etat = '/etat', liste = NOUVEAUTES } = {}) { Object.assign(this, { fichier: `${etat}/nouveautes-vues.json`, liste, vues: {} }); }
+  async charger() { try { this.vues = JSON.parse(await fs.readFile(this.fichier, 'utf8')); } catch {} }
+  lire(id, admin) { // neuves : pas encore vues par ce compte (première visite : la dernière seulement)
+    const l = this.liste.map(n => ({ ...n, points: n.points.filter(p => admin || !p.admin).map(({ titre, texte }) => ({ titre, texte })) })).filter(n => n.points.length);
+    const rang = l.findIndex(n => n.id === this.vues[id]);
+    return { liste: l.slice(0, 10), neuves: !l.length ? 0 : rang < 0 ? 1 : rang };
+  }
+  async vu(id, admin) {
+    const n = this.lire(id, admin).liste[0]; if (!n || this.vues[id] === n.id) return;
+    this.vues[id] = n.id; await fs.writeFile(this.fichier + '.tmp', JSON.stringify(this.vues)); await fs.rename(this.fichier + '.tmp', this.fichier);
+  }
+}

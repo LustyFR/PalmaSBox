@@ -8,12 +8,15 @@
 <header class="barre">
   <a class="marque" href="#accueil"><img src="/logo.png" width="52" height="52" alt="">Palma</a>
   <nav aria-label="Pages">
-    <a href="#accueil">Accueil</a><a href="#moi">Mon profil</a><a href="#membres">Membres</a><a href="#quetes">Quêtes</a><a href="#stats">Statistiques</a><a href="#historique">Historique</a><a href="#carte" data-admin>Monde</a><a href="#commandes" data-admin>Commandes</a><a href="#sauvegardes" data-admin>Sauvegardes</a><a href="#console" data-admin>Console</a>
+    <a href="#accueil">Accueil</a><a href="#moi">Mon profil</a><a href="#membres">Membres</a><a href="#quetes">Quêtes</a><a href="#stats">Statistiques</a><a href="#historique">Historique</a><a href="#carte" data-admin>Monde</a><a href="#commandes" data-admin>Commandes</a><a href="#sauvegardes" data-admin>Sauvegardes</a><a href="#crashs" data-admin>Crashs</a><a href="#console" data-admin>Console</a>
   </nav>
   <div class="moi"><span id="moi"></span><button id="sortir" class="discret">Se déconnecter</button></div>
 </header>
+<div id="bandeau" role="status"></div>
 <main id="page" tabindex="-1"></main>
+<footer class="pied"><button id="nouveautes" class="discret">Nouveautés du panel</button></footer>
 <dialog id="dialogue"><form method="dialog"><h2></h2><p></p><div class="champs"></div><div class="boutons"><button value="non" class="discret" formnovalidate>Annuler</button><button value="oui" class="principal"></button></div></form></dialog>
+<dialog id="fenetre-nouveautes" aria-labelledby="titre-nouveautes"><h2 id="titre-nouveautes">Nouveautés du panel</h2><div class="liste-nouveautes" tabindex="0"></div><form method="dialog" class="boutons"><button class="principal">C'est vu</button></form></dialog>
 <div id="avis" role="status" aria-live="polite"></div>
 <script src="/app.js"></script>
 <script src="/noel.js"></script>

@@ -10,7 +10,7 @@ const PSEUDO = /^[A-Za-z0-9_]{3,16}$/;
 const hache = x => createHash('sha256').update(x).digest('hex');
 const lireJson = async (f, defaut) => { try { return JSON.parse(await fs.readFile(f, 'utf8')); } catch { return defaut; } };
 
-export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
+export async function demarrerPanel({ admins, gestionAdmins = null, chunky = null, crashs = null, verrou = null, nouveautes = null, estMembre = async () => false, prevenir = () => {}, clientId, secret, origine, port = 8090, etat = '/etat', data = '/data', sauvegardes = '/sauvegardes', logs = '/logs', pages = '/app/public', historique, lireEtat, lireStats, agir, outil, monde, lireVersions, chercher = fetch }) {
   const fichiers = new Map();
   for (const f of await fs.readdir(pages)) fichiers.set('/' + f, { type: TYPES[f.split('.').pop()] ?? 'application/octet-stream', corps: await fs.readFile(`${pages}/${f}`) });
   const F_SESSIONS = `${etat}/sessions-panel.json`;
@@ -68,7 +68,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     async moi(s) { return { nom: s.nom, admin: s.admin, uuid: s.uuid, pseudo: s.uuid ? (await monde.noms())[s.uuid] ?? null : null }; },
     async accueil(s) {
       const [e, sv] = await Promise.all([etatServeur(), listeSauvegardes()]);
-      const reste = { memTotale: undefined, memUtilisee: undefined, admin: undefined, mesures: historique.mesures.filter(m => m.t > Date.now() - 864e5).map(({ t, n, tps }) => ({ t, n, tps })) };
+      const reste = { memTotale: undefined, memUtilisee: undefined, admin: undefined, verrou: e.verrou ? { motif: e.verrou.motif } : null, ferme: e.ferme ? { t: e.ferme.t } : null, mesures: historique.mesures.filter(m => m.t > Date.now() - 864e5).map(({ t, n, tps }) => ({ t, n, tps })) };
       const tout = { ...e, versions: { pack: (await lireVersions()).PACK_VERSION }, sauvegarde: sv[0] ?? null, nbSauvegardes: sv.length, redemarrage: prochainRedemarrage(), demarre: historique.chercher({ types: ['serveur'], texte: 'démarré', nombre: 1 })[0]?.t ?? null,
         mesures: historique.mesures.filter(m => m.t > Date.now() - 864e5), jeu: historique.chercher({ types: ['connexion', 'deconnexion', 'mort', 'progres', 'quete', 'serveur'], nombre: 8 }), admin: historique.chercher({ types: ['admin'], nombre: 6 }) };
       return s.admin ? tout : { ...tout, ...reste };
@@ -88,6 +88,10 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
       const f = await monde.fiche(u, historique, (await etatServeur()).joueurs); if (!f) throw Object.assign(new Error('Joueur inconnu.'), { code: 404 });
       return s.admin || s.uuid === u ? f : { ...f, etat: null, prive: true }; // position, vie et inventaire : au joueur et aux admins seulement
     },
+    crashs: () => crashs.lister(),
+    async 'crash-complet'(s, p) { const t = await crashs.complet(p.get('id') ?? ''); if (t === null) throw Object.assign(new Error('Rapport introuvable.'), { code: 404 }); return { texte: t }; },
+    verrou: s => { const v = verrou.lire(); return v && (s.admin ? v : { motif: v.motif }); },
+    nouveautes: s => nouveautes.lire(s.id, s.admin),
     quetes: () => monde.pageQuetes(),
     carte: () => monde.carte(),
     chunky: () => chunky.lire(),
@@ -115,7 +119,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
   };
 
   const PUBLIC = ['connexion', 'deconnexion', 'mort', 'progres', 'quete', 'serveur'];
-  const LECTURE_JOUEUR = ['moi', 'accueil', 'membres', 'stats', 'historique', 'joueur', 'quetes', 'outil']; // tout le reste est refusé aux joueurs
+  const LECTURE_JOUEUR = ['moi', 'accueil', 'membres', 'stats', 'historique', 'joueur', 'quetes', 'outil', 'verrou', 'nouveautes']; // tout le reste est refusé aux joueurs
 
   // Actions : les mêmes que les commandes du bot. [commande du bot, options], contrôlées ici.
   const pseudo = b => { if (!PSEUDO.test(b.pseudo ?? '')) throw Object.assign(new Error('Pseudo Minecraft invalide.'), { code: 400 }); return b.pseudo; };
@@ -137,8 +141,14 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     'nettoyer-objets': () => ['objets-action', {}],
     sauvegarde: () => ['sauvegarde', {}, true],
     redemarrer: () => ['redemarrer', {}, true],
+    arreter: () => ['arreter', {}, true],
+    demarrer: () => ['demarrer', {}, true],
+    verrouiller: b => ['verrou-action', { quoi: 'fermer', joueurs: b.joueurs, motif: phrase(b.motif, 100) }],
+    deverrouiller: () => ['verrou-action', { quoi: 'ouvrir' }],
     maj: () => ['maj', {}],
   };
+
+  const LONGUES = { sauvegarde: 'Sauvegarde lancée. Le résultat arrive dans l\'historique.', redemarrer: 'Redémarrage dans 30 secondes, les joueurs sont prévenus.', arreter: 'Fermeture du serveur : dans 30 secondes si quelqu\'un joue, tout de suite sinon. Le résultat arrive dans l\'historique.', demarrer: 'Démarrage lancé. Le serveur sera jouable dans 2 à 3 minutes.' };
 
   async function traiter(q, r) {
     const u = new URL(q.url, origine), chemin = u.pathname;
@@ -189,6 +199,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     let brut = ''; for await (const c of q) { brut += c; if (brut.length > 10000) { json(413, { erreur: 'Trop long.' }); return q.destroy(); } }
     let b; try { b = JSON.parse(brut || '{}'); } catch { return json(400, { erreur: 'Demande illisible.' }); }
     if (chemin === '/api/deconnexion') { sessions.delete(hache(cookies(q)['__Host-panel'])); await garder(); return envoyer(200, '{}', { 'Content-Type': 'application/json', 'Set-Cookie': '__Host-panel=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }); }
+    if (chemin === '/api/nouveautes-vues') { await nouveautes.vu(s.id, s.admin); return json(200, {}); }
     if (chemin === '/api/lier') {
       for (const [c, x] of codes) if (x.id === s.id || x.fin < Date.now()) codes.delete(c);
       let code; do code = String(randomInt(1e5, 1e6)); while (codes.has(code));
@@ -200,7 +211,7 @@ export async function demarrerPanel({ admins, gestionAdmins = null, chunky = nul
     cacheEtat = null;
     if (longue) { // sauvegarde, redémarrage : trop long pour attendre la réponse, le résultat va dans l'historique
       agir(commande, options, s).then(t => historique.noter(s.nom, 'Panel', `Résultat : ${t}`)).catch(e => historique.noter(s.nom, 'Panel', `Échec : ${e.message}`));
-      return json(200, { texte: commande === 'sauvegarde' ? 'Sauvegarde lancée. Le résultat arrive dans l\'historique.' : 'Redémarrage dans 30 secondes, les joueurs sont prévenus.' });
+      return json(200, { texte: LONGUES[commande] });
     }
     return json(200, { texte: await agir(commande, options, s) });
   }
