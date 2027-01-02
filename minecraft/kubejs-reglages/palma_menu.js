@@ -14,7 +14,7 @@
     [1, 0, 'minecraft:red_bed', 'Mes maisons', 'Y aller, en ajouter ou en supprimer\nAttente : 10 s', '@maisons'],
     [2, 0, 'minecraft:iron_pickaxe', 'Monde minage', 'Y aller, ou en revenir\nAttente : 1 min', 'palma mine'],
     [3, 0, 'minecraft:jungle_sapling', 'Île de Palma', 'Clic gauche : aller sur l\'île\nClic droit : revenir d\'où tu viens\nAttente : 1 min', 'palma ile', 'palma retour'],
-    [4, 0, 'minecraft:ender_pearl', 'Téléportation au hasard', 'Partir explorer un endroit inconnu\nAttente : 20 min', 'rtp'],
+    [4, 0, 'minecraft:ender_pearl', 'Téléportation au hasard', 'Partir au hasard, à 5 000 blocs au plus\nDepuis le monde normal. Attente : 20 min', 'rtp'],
     [5, 0, 'minecraft:recovery_compass', 'Retour en arrière', 'Revenir où tu étais avant ta mort ou ta téléportation\nAttente : 30 s', 'back'],
     [8, 0, 'minecraft:command_block', 'Mode admin', 'Spectateur et invisible\nLe menu montre alors les commandes des admins', 'admin'],
     // Les autres joueurs

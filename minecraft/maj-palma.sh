@@ -37,6 +37,11 @@ reglages() { # nos réglages, que le pack peut remettre à zéro. Un fichier abs
   regler ftbessentials.snbt '/^\t\thome: \{/,/^\t\t\}/ s/^(\t+max:) [0-9]+$/\1 2/' '^\s+max: 2$'
   # Téléportation au hasard : 20 min d'attente (demande de Lusty, 2027-01-02), 10 dans le pack. Écrit aussi dans le menu (palma_menu.js).
   regler ftbessentials.snbt '/^\t\trtp: \{/,/^\t\t\}/ s/^(\t+cooldown:) [0-9]+$/\1 1200/' '^\s+cooldown: 1200$'
+  # ... et seulement dans l'Overworld, à 5 000 blocs au plus : zone entièrement générée. Au-delà, le serveur se figeait jusqu'à 17 s (demande de Lusty, 2027-01-02).
+  regler ftbessentials.snbt '/^\t\trtp: \{/,/^\t\t\}/ s/^(\t+max_distance:) [0-9]+$/\1 5000/' '^\s+max_distance: 5000$'
+  regler ftbessentials.snbt '/^\t\trtp: \{/,/^\t\t\}/ s/^(\t+dimension_whitelist:) \[.*\]$/\1 ["minecraft:overworld"]/' 'dimension_whitelist: \["minecraft:overworld"\]'
+  # Album du pack : regarder au loin chargeait le terrain et bloquait le serveur (3 s après une téléportation). On attend qu'il soit chargé.
+  grep -q 'PALMA terrain' data/kubejs/server_scripts/album.js 2>/dev/null || regler ../kubejs/server_scripts/album.js 's#^( *)var r = p\.pick\(12, 1, false\)#\1for (var dx = -12; dx <= 12; dx += 12) for (var dz = -12; dz <= 12; dz += 12) if (!p.level.hasChunk(Math.floor(p.x + dx) >> 4, Math.floor(p.z + dz) >> 4)) return // PALMA terrain pas encore chargé\n&#' 'PALMA terrain'
   regler sophisticatedbackpacks-server.toml 's/(tooManyBackpacksSlowness =) true/\1 false/' 'tooManyBackpacksSlowness = false'
 }
 
