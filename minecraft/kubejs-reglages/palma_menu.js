@@ -26,7 +26,7 @@
     [5, 1, 'minecraft:white_bed', 'Absent', 'Dire que tu es AFK. Bouge pour revenir', 'afk'],
     // Palmes et progression
     [0, 2, 'minecraft:gold_ingot', 'Mes Palmes', 'Voir ton solde', 'palma solde'],
-    [1, 2, 'minecraft:gold_nugget', 'Envoyer des Palmes', 'Choisir un joueur, puis écrire le montant', '@payer'],
+    [1, 2, 'minecraft:gold_nugget', 'Envoyer des Palmes', 'Choisir un joueur, puis le montant', '@payer'],
     [2, 2, 'minecraft:golden_helmet', 'Classement', 'Les meilleurs joueurs', 'palma classement'],
     [3, 2, 'minecraft:chest', 'Quête communautaire', 'Où en est la quête de la semaine', 'palma communaute'],
     [4, 2, 'minecraft:book', 'Album', 'Ouvrir ton album', 'palma album'],
@@ -36,8 +36,6 @@
     [0, 3, 'minecraft:yellow_bed', 'Passer la nuit', 'Lancer un vote, ou voter oui\nClic droit : voter non', 'votejour oui', 'votejour non'],
     [1, 3, 'minecraft:bell', 'Redémarrer le serveur', 'Lancer un vote, ou voter oui : il faut l\'accord de tous\nClic droit : voter non', 'voteredemarrage oui', 'voteredemarrage non'],
     [2, 3, 'minecraft:sunflower', 'Météo', 'Le temps qu\'il fait et qu\'il va faire', 'palma meteo'],
-    [3, 3, 'minecraft:ender_chest', 'Coffre de l\'Ender', 'L\'ouvrir d\'ici', 'enderchest'],
-    [4, 3, 'minecraft:cauldron', 'Poubelle', 'Ce que tu y mets est détruit', 'trashcan'],
     // Réglages
     [0, 4, 'minecraft:writable_book', 'Messages du tchat', 'Choisir ce que tu vois dans le tchat', 'tchat'],
     [1, 4, 'minecraft:cyan_dye', 'Couleur', 'La couleur de ton pseudo et de ton équipe', 'palma couleur'],
@@ -135,6 +133,52 @@
       bouton(p, gui, 5, 2, Item.of('minecraft:red_wool'), 'Supprimer ' + nom, 'Le lieu ne change pas, seule la téléportation disparaît', () => { lancer(p, 'delhome ' + nom); maisons(p) })
     })
   }
+  // Palmes du joueur, lues là où palma_ile.js (pack) les enregistre. null si illisible : /palma payer vérifie de toute façon.
+  function solde(p) {
+    try {
+      var d = p.server.persistentData, n = Number(d.getInt('palma_n')), texte = ''
+      for (var i = 0; i < n; i++) texte += String(d.getString('palma_' + i))
+      var s = Math.floor(JSON.parse(texte).j[String(p.getUuid())].solde)
+      return s >= 0 ? s : null
+    } catch (e) { return null }
+  }
+  function nombre(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') }
+  function palmes(n) { return nombre(n) + (n > 1 ? ' Palmes' : ' Palme') }
+  // Montant réglé au clic, sans fermer le menu. Rien ne part avant « Envoyer ».
+  function payer(p, nom) {
+    var bourse = solde(p), montant = 0
+    if (bourse === 0) { p.tell(Text.of('Tu n\'as pas de Palmes à envoyer.').gray()); return }
+    ouvrir(p, gui => {
+      var poser = (x, y, objet, titre, aide) => { gui.getSlot(x, y).setItem(Item.of(objet).withCustomName(Text.of(titre).gold().italic(false)).withLore(aide.split('\n').map(l => Text.of(l).gray().italic(false)))) }
+      var afficher = () => {
+        poser(4, 2, 'palma:piece_or', palmes(montant), 'Pour ' + nom + (bourse === null ? '' : '\nIl te restera ' + palmes(bourse - montant)))
+        poser(6, 4, montant > 0 ? 'minecraft:lime_wool' : 'minecraft:gray_wool', montant > 0 ? 'Envoyer ' + palmes(montant) : 'Envoyer', montant > 0 ? 'À ' + nom : 'Choisis d\'abord un montant')
+      }
+      var regler = (x, y, objet, titre, aide, calcul) => {
+        poser(x, y, objet, titre, aide)
+        var clic = e => { montant = Math.max(0, Math.min(calcul(), bourse === null ? 1000000 : bourse)); afficher() }
+        gui.getSlot(x, y).setLeftClicked(clic)
+        gui.getSlot(x, y).setRightClicked(clic)
+      }
+      bouton(p, gui, 8, 0, Item.of('minecraft:arrow'), 'Retour', 'Choisir un autre joueur', () => { MENUS['@payer'].ouvrir(p) })
+      ;[['palma:piece_cuivre', 1], ['palma:piece_argent', 10], ['palma:piece_or', 100], ['minecraft:gold_block', 1000]].forEach((c, i) => {
+        regler(3 - i, 2, c[0], 'Enlever ' + nombre(c[1]), 'Baisser le montant', () => montant - c[1])
+        regler(5 + i, 2, c[0], 'Ajouter ' + nombre(c[1]), 'Augmenter le montant', () => montant + c[1])
+      })
+      regler(2, 4, 'minecraft:red_wool', 'Remettre à zéro', 'Recommencer le montant', () => 0)
+      if (bourse !== null) regler(4, 4, 'minecraft:gold_ingot', 'Tout mon solde', palmes(bourse), () => bourse)
+      var envoyer = e => {
+        if (montant <= 0) return
+        ensuite(p, () => {
+          if (autres(p).indexOf(nom) < 0) { p.tell(Text.of(nom + ' n\'est plus connecté : rien n\'a été envoyé.').gray()); return }
+          lancer(p, 'palma payer ' + nom + ' ' + montant)
+        })
+      }
+      gui.getSlot(6, 4).setLeftClicked(envoyer)
+      gui.getSlot(6, 4).setRightClicked(envoyer)
+      afficher()
+    })
+  }
   // Propose une commande à compléter : un clic l'écrit dans le tchat, Entrée l'envoie
   function proposer(p, commande) {
     p.server.runCommandSilent('tellraw ' + p.username + ' ' + JSON.stringify(['', { text: '[Palma] ', color: 'gold' }, { text: '[Cliquer pour compléter : /' + commande + '…]', color: 'green', bold: true, clickEvent: { action: 'suggest_command', value: '/' + commande } }]))
@@ -144,7 +188,7 @@
     '@tpa': { commande: 'tpa', ouvrir: p => choisir(p, nom => { lancer(p, 'tpa ' + nom) }) },
     '@tpahere': { commande: 'tpahere', ouvrir: p => choisir(p, nom => { lancer(p, 'tpahere ' + nom) }) },
     '@msg': { commande: 'msg', ouvrir: p => choisir(p, nom => { proposer(p, 'msg ' + nom + ' ') }) },
-    '@payer': { commande: 'palma payer', ouvrir: p => choisir(p, nom => { proposer(p, 'palma payer ' + nom + ' ') }) }
+    '@payer': { commande: 'palma payer', ouvrir: p => choisir(p, nom => { payer(p, nom) }) }
   }
   function menuAdmin(p) {
     ouvrir(p, gui => {
